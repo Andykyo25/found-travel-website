@@ -211,7 +211,9 @@ export function reviewFeedMatches(input: Input): { rows: ReviewRow[]; appliedNow
     if (others.some((id) => picks.get(id)?.key !== pick.key || firstPass.get(id)?.verdict !== "safe")) { blocked("商品也是別的行程的首選"); continue; }
     // 動態檔分不出同一團屬於哪個行程，所以分到的團不能重疊；
     // 唯一例外是季節限定（每個方案都寫了適用日期）的行程，它的團完全落在另一個行程裡（賞楓 ⊂ 精彩江西）。
-    const within = (inner: Pick1, outer: Pick1) => inner.seasonal && [...inner.codes].every((code) => outer.codes.has(code));
+    // 兩邊團完全一樣、或兩邊都是季節限定，就分不出誰是誰。
+    const within = (inner: Pick1, outer: Pick1) => inner.seasonal && !outer.seasonal && inner.codes.size < outer.codes.size &&
+      [...inner.codes].every((code) => outer.codes.has(code));
     const clash = others.some((id) => {
       const other = picks.get(id)!;
       const overlap = [...pick.codes].some((code) => other.codes.has(code));

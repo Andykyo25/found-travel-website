@@ -10,6 +10,17 @@ function inRange(value: number, from: number, to: number) {
   return from <= to ? value >= from && value <= to : value >= from || value <= to;
 }
 
+/**
+ * 方案寫的航班版本：「方案 2」「方案 1、2、4」。跟動態檔團號前的數字、Drive PDF 檔名的「(２)」是同一套編號。
+ * 沒寫時回傳 null（收所有航班）。
+ */
+export function planFlights(title: string): Set<number> | null {
+  const match = /方案\s*((?:\d\s*[、,，]?\s*)+)/.exec(title.normalize("NFKC"));
+  if (!match) return null;
+  const numbers = [...match[1].matchAll(/\d/g)].map((digit) => Number(digit[0]));
+  return numbers.length ? new Set(numbers) : null;
+}
+
 export function planWindow(title: string): ((date: string) => boolean) | null {
   const text = title.normalize("NFKC");
   const checks: ((month: number, day: number, full: number) => boolean)[] = [];

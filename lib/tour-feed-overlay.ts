@@ -8,7 +8,7 @@ import type { TourFeedStatus } from "./tour-feed-parse";
 import { parseDayCount } from "./tour-feed-parse";
 import { destinationGroup, otherDestinationGroup } from "./destination-groups";
 import { feedAirlineAliases, feedAirlineName, type FeedProduct, type TripMatch } from "./tour-feed-match";
-import { planWindow } from "./plan-window";
+import { planFlights, planWindow } from "./plan-window";
 
 export type FeedSnapshotDeparture = {
   code: string;
@@ -17,6 +17,8 @@ export type FeedSnapshotDeparture = {
   status: TourFeedStatus;
   airline: string;
   from: string;
+  /** 航班版本（團號前的數字，沒寫是 1）。舊的快照沒有這欄。 */
+  flightNo?: number;
 };
 
 export type FeedSnapshotProduct = {
@@ -55,7 +57,7 @@ export function snapshotProduct(product: FeedProduct): FeedSnapshotProduct {
     name: product.name,
     days: product.days,
     departures: product.departures
-      .map(({ code, date, price, status, airline, from }) => ({ code, date, price, status, airline, from }))
+      .map(({ code, date, price, status, airline, from, flightNo }) => ({ code, date, price, status, airline, from, ...(flightNo ? { flightNo } : {}) }))
       .sort((a, b) => a.date.localeCompare(b.date) || a.code.localeCompare(b.code)),
   };
 }
@@ -95,7 +97,7 @@ export function resolveFeedLinks(snapshot: FeedSnapshot, links: FeedLinks, trips
   return resolved;
 }
 
-type OverlayDeparture = TripDeparture & { airline: string; from: string };
+type OverlayDeparture = TripDeparture & { airline: string; from: string; flightNo?: number };
 
 function feedDepartures(product: FeedSnapshotProduct, todayTime: number): OverlayDeparture[] {
   const used = new Set<string>();
@@ -113,6 +115,7 @@ function feedDepartures(product: FeedSnapshotProduct, todayTime: number): Overla
       note: statusNotes[departure.status],
       airline: departure.airline,
       from: departure.from === "松" ? "" : departure.from,
+      ...(departure.flightNo ? { flightNo: departure.flightNo } : {}),
     }];
   });
 }
@@ -133,16 +136,19 @@ const hasAirline = (plan: Pick<TripPlan, "airline">, code: string) => feedAirlin
  * 這個方案收不收這一團：出發地要一樣；方案寫了可辨識的航空就要相符（「正班機」「航班詳見行程」不限）；
  * 方案寫了適用日期（「10/15–12/31 適用」「限 2/4 出發」）就要在範圍內。
  */
-export function planAccepts(plan: Pick<TripPlan, "airline" | "title">, departure: Pick<FeedSnapshotDeparture, "date" | "airline" | "from">) {
+export function planAccepts(plan: Pick<TripPlan, "airline" | "title">, departure: Pick<FeedSnapshotDeparture, "date" | "airline" | "from" | "flightNo">) {
   const from = departure.from === "中" || departure.from === "高" ? departure.from : "";
   if (planCity(plan as TripPlan) !== from) return false;
   if (feedAirlineCodes.some((code) => hasAirline(plan, code)) && !hasAirline(plan, departure.airline)) return false;
+  // 方案寫了「方案 2」：只收第 2 號航班的團（舊快照沒有航班號時不看）。
+  const flights = planFlights(plan.title);
+  if (flights && departure.flightNo && !flights.has(departure.flightNo)) return false;
   const window = planWindow(plan.title);
   return !window || window(departure.date);
 }
 
 /** 一個商品分給好幾個行程時，每個行程只拿至少有一個方案收的團。 */
-export function departuresForPlans<T extends Pick<FeedSnapshotDeparture, "date" | "airline" | "from">>(plans: Pick<TripPlan, "airline" | "title">[], departures: T[]) {
+export function departuresForPlans<T extends Pick<FeedSnapshotDeparture, "date" | "airline" | "from" | "flightNo">>(plans: Pick<TripPlan, "airline" | "title">[], departures: T[]) {
   return departures.filter((departure) => plans.some((plan) => planAccepts(plan, departure)));
 }
 
@@ -158,7 +164,10 @@ function assignPlans(plans: TripPlan[], departures: OverlayDeparture[]): TripPla
     const sameCity = plans.filter((plan) => planCity(plan) === departure.from);
     const aliases = feedAirlineAliases(departure.airline);
     const sameAirline = sameCity.filter((plan) => aliases.some((alias) => plan.airline.includes(alias)));
-    const targets = sameAirline.length > 0 ? sameAirline : sameCity;
+    let targets = sameAirline.length > 0 ? sameAirline : sameCity;
+    // 再看航班版本：有方案寫了「方案 n」而且對得上就只給它；對不上就維持原本的分法，不會讓團不見。
+    const sameFlight = departure.flightNo ? targets.filter((plan) => planFlights(plan.title)?.has(departure.flightNo!)) : [];
+    if (sameFlight.length > 0) targets = sameFlight;
     if (targets.length === 0) return shared;
     for (const plan of targets) ids.get(plan.id)!.push(departure.id);
   }
