@@ -56,11 +56,11 @@ const statusText: Record<DrivePlanStatus, string> = {
   "changed-on-site": "後台換過這個方案的 PDF，下次同步重新比對",
   off: "不連動：維持後台上傳的 PDF",
   unmatched: "Drive 上沒有同名的檔（可能改了名或已下架），官網照常顯示現有 PDF",
-  ambiguous: "Drive 上有不只一個同名檔，請指定是哪一個",
+  ambiguous: "有候選檔案，內容或來源未能唯一確認，請核對後指定",
   missing: "原本對到的檔在 Drive 上不見了（可能改了名或已下架），官網照常顯示現有 PDF",
   draft: "Drive 上這個檔放在「待修」資料夾，先不換",
   "site-newer": "官網這份比 Drive 上的新、內容也不一樣（可能是旅展或業務自己改過的版本），沒有自動換",
-  failed: "從 Drive 下載失敗，下次同步再試",
+  failed: "有檔案讀取或驗證失敗，下次同步再試",
 };
 
 const filterHints: Partial<Record<Filter, string>> = {

@@ -21,6 +21,10 @@ export type FeedProduct = {
   days: number;
   /** 行程名稱裡必須出現其中一個字才算候選（郵輪用船名分辨：MSC 的沖繩四天不是麗星的沖繩四天）。 */
   requires?: string[];
+  /** 組合商品的各部分：「★」＝同地區其他標記的組合（芬蘭的 ★ 是破冰船＋玻璃屋）。 */
+  parts?: string[];
+  /** 由團號旁的標記還原出來的變體（破冰船、玻璃屋），值是行程組的名稱（極光）。名稱對上時比組本身優先。 */
+  variantOf?: string;
   departures: TourFeedDeparture[];
 };
 
@@ -33,6 +37,10 @@ export type SiteTripForMatch = {
   plans: { airline: string; title: string }[];
   departures: { date: string; price: string }[];
 };
+
+export function isFeedProductKey(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 200 && /^[^｜\r\n]+｜[^｜\r\n]+｜[^｜\r\n]+｜[1-9]\d?$/.test(value);
+}
 
 export type TripMatch = {
   tripId: string;
@@ -137,19 +145,30 @@ export function buildFeedProducts(files: { name: string; groups: TourFeedGroup[]
           // 長程線的團號只寫天數末碼；以行程組標題的天數為準。
           days = group.labelDays;
         }
+        let parts: string[] | undefined;
+        if (marker === "★") {
+          // 業務的寫法：同一地區有「船」（破冰船）、「玻」（玻璃屋）時，★ 是兩者都有的行程。
+          // 地區裡沒有兩個以上可還原的標記時，★ 照舊當裝飾。
+          const others = [...(markersByRegion.get(group.region) ?? [])].filter((other) => other !== "★" && !(other in numerals) && !/[=＝*]/.test(other));
+          const names = [...new Set(others.map((other) => resolveMarker(other, group.regionProducts, markersByRegion.get(group.region) ?? [])).filter(Boolean))];
+          if (names.length >= 2) parts = names.sort((a, b) => group.regionProducts.indexOf(a) - group.regionProducts.indexOf(b));
+          marker = "";
+        }
         if (/[★=＝*]/.test(marker)) marker = "";
-        let name = group.label;
+        let name = parts ? parts.join("+") : group.label;
+        let variantOf = parts ? group.label : undefined;
         if (marker) {
           const resolved = resolveMarker(marker, group.regionProducts, markersByRegion.get(group.region) ?? []);
           if (resolved) {
             name = resolved;
+            if (resolved !== group.label) variantOf = group.label;
             marker = "";
           } else {
             name = `${group.label}·${marker}`;
           }
         }
         const key = `${fileName}｜${region}｜${name}｜${days}`;
-        const product = products.get(key) ?? { key, file: fileName, region, name, marker, days, ...(requires ? { requires } : {}), departures: [] };
+        const product = products.get(key) ?? { key, file: fileName, region, name, marker, days, ...(requires ? { requires } : {}), ...(parts ? { parts } : {}), ...(variantOf ? { variantOf } : {}), departures: [] };
         // 出發地有時寫在地區標題（「高／大阪」），有時寫在團號前；兩邊都看。
         const from = /^高/.test(group.region) && /[／/]/.test(group.region) ? "高" : /^中/.test(group.region) && /[／/]/.test(group.region) ? "中" : departure.from;
         product.departures.push(from === departure.from ? departure : { ...departure, from });
@@ -226,12 +245,24 @@ function scoreProduct(trip: SiteTripForMatch, product: FeedProduct): ProductScor
   let proven = false;
   let exact = false;
 
-  if (product.marker) {
+  if (product.parts) {
+    // 組合商品（破冰船+玻璃屋）：每一部分都要出現在行程名稱裡，比只對上其中一部分的商品優先。
+    if (!product.parts.every((part) => title.includes(part.replace(separators, "")))) return null;
+    score += 5;
+    reasons.push("名稱");
+    named = true;
+    exact = true;
+  } else if (product.marker) {
     // 標記還原不了：至少這個字要出現在行程名稱裡。
     if (!title.includes(product.marker)) return null;
     score += 3;
     reasons.push(`標記「${product.marker}」`);
     named = true;
+    // 組名也在名稱裡（「精彩x花季荷比法」對「精彩·花」）：比只有組名的商品更像。
+    if (label.length >= 2 && title.includes(label)) {
+      score += 2;
+      exact = true;
+    }
   } else if (title.includes(label)) {
     score += generic ? 3 : 4;
     reasons.push("名稱");
@@ -250,6 +281,9 @@ function scoreProduct(trip: SiteTripForMatch, product: FeedProduct): ProductScor
     reasons.push("名稱相近");
     named = true;
   }
+
+  // 變體商品（破冰船）名稱對上：比組本身（極光）更具體，「芬蘭破冰船極光」才不會跟純極光同分。
+  if (product.variantOf && exact) score += 1;
 
   // 官網標了等級、這個商品卻是不分等級的同名行程：稍微扣分，讓有標等級的那一組優先。
   if (!generic && !product.marker && titleGrades.length > 0 && !titleGrades.some((word) => product.name.includes(word))) score -= 1;

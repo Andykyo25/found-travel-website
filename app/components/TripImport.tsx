@@ -3,6 +3,7 @@
 import { ChangeEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   documentKey,
+  importSourceProblem,
   importListFileName,
   matchImportFiles,
   parseImportList,
@@ -34,7 +35,11 @@ function writeUploadCache(value: Record<string, string>) {
   }
 }
 
-const fileKey = (file: File) => `${file.name}|${file.size}|${file.lastModified}`;
+async function fileKey(file: File) {
+  const bytes = await crypto.subtle.digest("SHA-256", await file.arrayBuffer());
+  const hash = Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
+  return `${file.name}|${hash}`;
+}
 const megabytes = (bytes: number) => `${Math.round(bytes / 1024 / 1024).toLocaleString("en-US")} MB`;
 
 async function uploadPdf(file: File) {
@@ -56,7 +61,11 @@ async function uploadPdf(file: File) {
   throw new Error(`「${file.name}」${lastError}`);
 }
 
-export function TripImport({ existingTripIds }: { existingTripIds: string[] }) {
+export function TripImport({ existingTripIds, feedKeys, driveFiles }: {
+  existingTripIds: string[];
+  feedKeys: string[];
+  driveFiles: { id: string; name: string; path: string }[];
+}) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [phase, setPhase] = useState<Phase>("pick");
   const [message, setMessage] = useState("");
@@ -66,6 +75,7 @@ export function TripImport({ existingTripIds }: { existingTripIds: string[] }) {
   const [result, setResult] = useState<{ added: number; alreadyThere: number } | null>(null);
   // 這次匯入已經存好的行程（中斷後重按「開始匯入」時略過）。
   const [importedIds, setImportedIds] = useState<string[]>([]);
+  const [showSources, setShowSources] = useState(false);
   const existing = useMemo(() => new Set([...existingTripIds, ...importedIds]), [existingTripIds, importedIds]);
 
   // React 的型別沒有 webkitdirectory，直接設在元素上（Chrome、Edge、Safari、Firefox 都支援選資料夾）。
@@ -76,6 +86,16 @@ export function TripImport({ existingTripIds }: { existingTripIds: string[] }) {
   const pending = match ? match.trips.filter(({ trip }) => !existing.has(trip.id)) : [];
   const pendingFiles = pending.flatMap(({ files }) => [...files.values()]);
   const pendingBytes = pendingFiles.reduce((total, file) => total + file.size, 0);
+
+  function setSource(tripId: string, planId: string | null, input: string) {
+    const value = input || undefined;
+    setMatch((current) => current && ({ ...current, trips: current.trips.map((item) => {
+      if (item.trip.id !== tripId) return item;
+      const trip = item.trip;
+      return { ...item, trip: planId === null ? { ...trip, feedProductKey: value } :
+        { ...trip, plans: trip.plans.map((plan) => plan.id === planId ? { ...plan, driveFileId: value } : plan) } };
+    }) }));
+  }
 
   async function choose(event: ChangeEvent<HTMLInputElement>) {
     const picked = [...(event.target.files ?? [])];
@@ -108,6 +128,10 @@ export function TripImport({ existingTripIds }: { existingTripIds: string[] }) {
 
   async function run() {
     if (!match || pending.length === 0) return;
+    for (const { trip } of pending) {
+      const problem = importSourceProblem(trip);
+      if (problem) { setPhase("error"); setMessage(`「${trip.title}」${problem}`); return; }
+    }
     setPhase("running");
     setMessage("");
     const cache = readUploadCache();
@@ -129,10 +153,11 @@ export function TripImport({ existingTripIds }: { existingTripIds: string[] }) {
           Array.from({ length: uploadConcurrency }, async () => {
             for (let next = queue.shift(); next; next = queue.shift()) {
               const [key, file] = next;
-              const cached = cache[fileKey(file)];
+              const identity = await fileKey(file);
+              const cached = cache[identity];
               const url = cached ?? (await uploadPdf(file));
               if (!cached) {
-                cache[fileKey(file)] = url;
+                cache[identity] = url;
                 writeUploadCache(cache);
               }
               urls.set(key, url);
@@ -211,6 +236,21 @@ export function TripImport({ existingTripIds }: { existingTripIds: string[] }) {
             新行程會排在現有行程後面、標為「其他」，價格顯示「價格洽詢」。之後在行程管理補上團期與價格，起價會自動計算。
             匯入期間請不要關閉這個分頁。
           </p>
+          {pending.length > 0 && <details onToggle={(event) => setShowSources(event.currentTarget.open)}>
+            <summary>確認或指定團期與 PDF 來源</summary>
+            {showSources && <>
+              <datalist id="import-feed-sources">{feedKeys.map((key) => <option key={key} value={key} />)}</datalist>
+              <datalist id="import-drive-sources">{driveFiles.map((file) => <option key={file.id} value={file.id}>{file.path} / {file.name}</option>)}</datalist>
+              <p>清單提供的來源已帶入。留空的 PDF 將在同步時比對內容指紋。</p>
+              {pending.map(({ trip }) => <fieldset key={trip.id} disabled={running}>
+                <legend>{trip.title}</legend>
+                <label>團期商品 <input list="import-feed-sources" value={trip.feedProductKey ?? ""} onChange={(event) => setSource(trip.id, null, event.target.value)} /></label>
+                {trip.plans.map((plan) => <label key={plan.id}>{plan.airline} {plan.title} · Drive 檔案編號
+                  <input list="import-drive-sources" value={plan.driveFileId ?? ""} onChange={(event) => setSource(trip.id, plan.id, event.target.value)} />
+                </label>)}
+              </fieldset>)}
+            </>}
+          </details>}
           <button className="button" type="button" onClick={run} disabled={running || pending.length === 0}>
             {running ? "匯入中…" : `開始匯入 ${pending.length} 個行程`}
           </button>

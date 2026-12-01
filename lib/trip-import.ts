@@ -2,6 +2,16 @@
 // 清單由整理程式先產生：每個行程的資料、每個版本對應資料夾裡的哪一份 PDF。
 // 這裡只放純函式（讀清單、對檔案、合併到現有行程），後台頁面與 API 共用；只 import type，不帶進伺服器端模組。
 import type { Trip, TripPlan } from "./site-content";
+import { isFeedProductKey } from "./tour-feed-match";
+import { isDriveFileId } from "./drive-pdf";
+import { parseDayCount } from "./tour-feed-parse";
+
+export function importSourceProblem(trip: Pick<Trip, "feedProductKey" | "days"> & { plans: Pick<TripPlan, "driveFileId">[] }) {
+  if (trip.feedProductKey !== undefined && (!isFeedProductKey(trip.feedProductKey) ||
+      Number(trip.feedProductKey.split("｜")[3]) !== parseDayCount(typeof trip.days === "string" ? trip.days : ""))) return "團期來源格式或天數不符";
+  if (trip.plans.some((plan) => plan?.driveFileId !== undefined && !isDriveFileId(plan.driveFileId))) return "PDF 的 Drive 檔案編號無效";
+  return "";
+}
 
 export const importListFileName = "匯入清單.json";
 
@@ -46,6 +56,8 @@ export function parseImportList(value: unknown): { list: ImportList } | { error:
     const name = text(trip.title).trim() || `第 ${index + 1} 個行程`;
     if (!/^[A-Za-z0-9_-]{1,80}$/.test(text(trip.id))) return { error: `「${name}」缺少行程編號` };
     if (!Array.isArray(trip.plans) || trip.plans.length === 0) return { error: `「${name}」沒有任何版本` };
+    const sourceProblem = importSourceProblem({ ...trip, days: trip.days ?? "", plans: trip.plans });
+    if (sourceProblem) return { error: `「${name}」${sourceProblem}` };
     const plans: ImportPlan[] = [];
     const planIds = new Set<string>();
     for (const plan of trip.plans) {

@@ -7,6 +7,8 @@ import {
   drivePlanStatus,
   driveTime,
   findReplacement,
+  fingerprintMatch,
+  conflictsWithPdfSource,
   flattenDriveTree,
   isDraftPath,
   resolveBySiblings,
@@ -65,6 +67,92 @@ test("flattens the folder tree into PDFs with Taipei times converted to UTC", ()
 });
 
 const files = flattenDriveTree(tree);
+
+test("a read-only audit and the next sync agree on savings; a duplicate PDF resolves only through its sibling", async (t) => {
+  const { S3Client } = await import("@aws-sdk/client-s3");
+  const { previewDriveFingerprintImpact, syncDrivePdfs } = await import("../lib/drive-pdf-sync.ts");
+  const { defaultSiteContent } = await import("../lib/site-content.ts");
+  t.mock.property(process, "env", { ...process.env, FOUND_DESIGN_PREVIEW: "0", BUCKET_NAME: "test", BUCKET_ENDPOINT: "https://example.invalid",
+    BUCKET_ACCESS_KEY_ID: "test", BUCKET_SECRET_ACCESS_KEY: "test", TOUR_FEED_EMAIL: "a", TOUR_FEED_PASSWORD: "b",
+    TOUR_FEED_API_KEY: "c", TOUR_FEED_API_URL: "https://feed.example" });
+  const bytes = (suffix) => Buffer.from("%PDF-" + suffix);
+  const drive = new Map([["example000001", bytes("a")], ["example000002", bytes("b")], ["example000003", bytes("b")], ["example000004", bytes("d")]]);
+  const site = new Map();
+  const trip = { ...defaultSiteContent.trips[0], id: "sample", region: "大阪", badge: "日本", days: "5日", plans: [] };
+  const state = { syncedAt: "2026-12-01T00:00:00Z", plans: {} };
+  for (const [i, suffix, oldStatus] of [[1, "a", "ambiguous"], [2, "b", "ambiguous"], [3, "d", "unmatched"], [4, "b", "ambiguous"]]) {
+    const key = "trip-pdfs/1780000000000-00000000-0000-0000-0000-00000000000" + i + ".pdf";
+    const url = "/api/trip-pdf?key=" + key;
+    site.set(key, bytes(suffix));
+    trip.plans.push({ ...defaultSiteContent.trips[0].plans[0], id: "p" + i, airline: "長榮", title: "台北出發", documentType: "pdf", documentUrl: url,
+      ...(i === 4 ? { driveFileId: "example000002", driveSourceUrl: url } : {}) });
+    state.plans["sample:p" + i] = { baseUrl: url, problem: oldStatus, linkedBy: "", driveId: "", pdfKey: "", driveVersion: "" };
+  }
+  const stored = new Map([["drive-pdf/files.json", { fetchedAt: state.syncedAt, files: [] }], ["drive-pdf/state.json", state],
+    ["drive-pdf/links.json", {}], ["content/site-content.json", { ...defaultSiteContent, trips: [trip] }]]);
+  const writes = [];
+  t.mock.method(S3Client.prototype, "send", async (command) => {
+    const key = command.input.Key;
+    if (command.constructor.name === "PutObjectCommand") {
+      writes.push(key); stored.set(key, JSON.parse(command.input.Body)); return {};
+    }
+    if (command.constructor.name === "HeadObjectCommand") return { ContentLength: site.get(key).length, Metadata: { filename: "local.pdf" } };
+    if (site.has(key)) return { Body: { transformToByteArray: async () => site.get(key) } };
+    return { ETag: "test", Body: { transformToString: async () => JSON.stringify(stored.get(key)) } };
+  });
+  t.mock.method(globalThis, "fetch", async (url, init) => {
+    url = new URL(url);
+    if (url.hostname === "identitytoolkit.googleapis.com") return Response.json({ idToken: "test" });
+    if (url.pathname === "/api/sales-files") return Response.json([{ id: "jp", name: "日本" }]);
+    if (url.pathname === "/api/itineraries-tree") return Response.json({ path: "大阪", files:
+      [...drive.keys()].map((id) => ({ id, name: id + ".pdf", modifiedTime: "2026/12/01 10:00:00" })) });
+    const data = drive.get(url.searchParams.get("id"));
+    if (!data) throw Error("Unexpected request");
+    return init.headers?.Range ? new Response(data.slice(0, 1), { status: 206, headers: { "Content-Range": "bytes 0-0/" + data.length } }) : new Response(data);
+  });
+  const audit = await previewDriveFingerprintImpact();
+  assert.deepEqual(writes, []);
+  assert.deepEqual([audit.reviewedBefore, audit.reviewedAfter, audit.clearedByHash, audit.formerlyMissing], [3, 0, 3, 1]);
+  await syncDrivePdfs();
+  assert.deepEqual(writes, ["drive-pdf/files.json", "drive-pdf/state.json"]);
+  const saved = stored.get("drive-pdf/state.json");
+  assert.deepEqual(saved.fingerprintImpact, { reviewedBefore: 3, reviewedAfter: 0, clearedByHash: 3, formerlyMissing: 1 });
+  // 兩個 Drive 檔內容相同：p4 匯入時指定了 example000002，剩下的 example000003 才是 p2 的；內容已相同，不必換檔。
+  assert.equal(saved.plans["sample:p2"].driveId, "example000003");
+  assert.equal(saved.plans["sample:p2"].verifiedBy, "sha256");
+  assert.equal(saved.plans["sample:p2"].pdfKey, "");
+  assert.equal(saved.plans["sample:p4"].verifiedBy, "import");
+  await syncDrivePdfs();
+  assert.equal(stored.get("drive-pdf/state.json").fingerprintImpact.clearedByHash, 0);
+});
+
+test("fingerprints require unique complete evidence even for renamed PDFs", () => {
+  const a = { id: "a", sha256: "equal", size: 42 }, b = { id: "b", size: 42 };
+  assert.equal(fingerprintMatch("equal", 42, [a, { ...b, size: 50 }]).file, a);
+  assert.equal(fingerprintMatch("equal", 42, [a, b]).file, undefined);
+  assert.equal(fingerprintMatch("equal", 42, [a, { ...b, sha256: "equal" }]).file, undefined);
+  assert.equal(fingerprintMatch("equal", 42, [a, { ...b, sha256: "equal" }], "a").file, a);
+  assert.equal(fingerprintMatch("different", 42, [a], "a").file, undefined);
+  const trip = { days: "5日", region: "大阪", badge: "日本" };
+  const plan = { departureAirport: "桃園", title: "台北出發", airline: "長榮航空" };
+  for (const path of ["高雄出發", "大阪 > 華航", "大阪 > 六日", "韓國 > 釜山", "28.高/大阪"]) {
+    assert.equal(conflictsWithPdfSource(trip, plan, { path, name: "新版.pdf" }), true, path);
+  }
+  // 「江南」的南不是台南出發；「濟州」是地名不是濟州航空；資料夾寫五天但檔名寫 6D4N 時看檔名。
+  const china = { days: "6日", region: "江南", badge: "" };
+  for (const path of ["02.大陸A > 2.江南／六 > 0.快閃6日", "02.大陸A > 3-5.江南＝CI > 1.江南"]) {
+    assert.equal(conflictsWithPdfSource(china, { ...plan, airline: "中華航空" }, { path, name: "快閃江南CI六日遊.pdf" }), false, path);
+  }
+  assert.equal(conflictsWithPdfSource({ days: "5日", region: "濟州", badge: "韓國" }, { ...plan, airline: "易斯達航空" },
+    { path: "11.韓國 > 1.濟州", name: "特惠濟州五日.pdf" }), false);
+  assert.equal(conflictsWithPdfSource({ days: "6日", region: "吉隆坡", badge: "" }, { ...plan, airline: "亞洲航空" },
+    { path: "05.新馬 > 2.吉隆坡 > 1.亞航五天", name: "精彩吉隆坡6D4N-亞航.pdf" }), false);
+  // 讀不到內容的檔：大小不明又跟這份無關就不擋；同大小或檔名是候選才算不完整。
+  const broken = { id: "x" };
+  assert.equal(fingerprintMatch("equal", 42, [a, broken]).file, a);
+  assert.equal(fingerprintMatch("equal", 42, [a, broken], undefined, ["x"]).file, undefined);
+  assert.equal(fingerprintMatch("equal", 42, [a, { ...broken, size: 42 }]).file, undefined);
+});
 const plan = (overrides = {}) => ({ id: "p1", airline: "易斯達航空", title: "台北出發", departureAirport: "桃園", ...overrides });
 
 test("links a site PDF to the Drive file with the same name, ignoring width and spaces", () => {

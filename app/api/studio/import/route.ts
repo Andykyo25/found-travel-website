@@ -3,7 +3,7 @@ import { getStudioUserFromRequest, isSameOriginRequest } from "@/lib/studio-auth
 import { getSiteContentWithMeta, saveSiteContent, type Trip } from "@/lib/site-content";
 import { isRailwayStorageConfigured } from "@/lib/railway-storage";
 import { tripPdfKeyFromDocumentUrl } from "@/lib/storage-keys";
-import { maxImportTrips, mergeImportedTrips } from "@/lib/trip-import";
+import { importSourceProblem, maxImportTrips, mergeImportedTrips } from "@/lib/trip-import";
 import { tripDraftProblems, validateContentDraft } from "@/lib/trip-validation";
 import { notifyChangedTrips } from "@/lib/indexnow-notify";
 
@@ -43,6 +43,11 @@ export async function POST(request: NextRequest) {
     }
     if (!Array.isArray(trip.plans) || trip.plans.some((plan) => !tripPdfKeyFromDocumentUrl(String(plan?.documentUrl ?? "")))) {
       return NextResponse.json({ error: `「${name}」有版本的 PDF 沒有上傳成功，請重新匯入` }, { status: 400 });
+    }
+    const sourceProblem = importSourceProblem(trip);
+    if (sourceProblem) return NextResponse.json({ error: `「${name}」${sourceProblem}` }, { status: 400 });
+    for (const plan of trip.plans) {
+      if (plan.driveFileId) plan.driveSourceUrl = plan.documentUrl;
     }
   }
 

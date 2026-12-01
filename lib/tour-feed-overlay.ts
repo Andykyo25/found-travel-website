@@ -5,7 +5,10 @@
  */
 import type { SiteContent, Trip, TripDeparture, TripPlan } from "./site-content";
 import type { TourFeedStatus } from "./tour-feed-parse";
+import { parseDayCount } from "./tour-feed-parse";
+import { destinationGroup, otherDestinationGroup } from "./destination-groups";
 import { feedAirlineAliases, feedAirlineName, type FeedProduct, type TripMatch } from "./tour-feed-match";
+import { planFlights, planWindow } from "./plan-window";
 
 export type FeedSnapshotDeparture = {
   code: string;
@@ -14,6 +17,8 @@ export type FeedSnapshotDeparture = {
   status: TourFeedStatus;
   airline: string;
   from: string;
+  /** 航班版本（團號前的數字，沒寫是 1）。舊的快照沒有這欄。 */
+  flightNo?: number;
 };
 
 export type FeedSnapshotProduct = {
@@ -52,17 +57,39 @@ export function snapshotProduct(product: FeedProduct): FeedSnapshotProduct {
     name: product.name,
     days: product.days,
     departures: product.departures
-      .map(({ code, date, price, status, airline, from }) => ({ code, date, price, status, airline, from }))
+      .map(({ code, date, price, status, airline, from, flightNo }) => ({ code, date, price, status, airline, from, ...(flightNo ? { flightNo } : {}) }))
       .sort((a, b) => a.date.localeCompare(b.date) || a.code.localeCompare(b.code)),
   };
 }
 
-/** 每個行程實際套用哪個商品：人工指定優先，其次是有把握的自動配對。 */
-export function resolveFeedLinks(snapshot: FeedSnapshot, links: FeedLinks): Map<string, string> {
+/**
+ * 每個行程實際套用哪個商品：人工指定 → 匯入時帶的來源 → 有把握的自動配對。
+ * 指定或匯入只決定「這個行程」用哪個商品，不會把別的行程已經自動套用的同一商品拿掉
+ * （拿掉的話那個行程的團期會從官網消失）。
+ */
+export function resolveFeedLinks(snapshot: FeedSnapshot, links: FeedLinks, trips: Pick<Trip, "id" | "days" | "region" | "feedProductKey">[] = []): Map<string, string> {
   const known = new Set(snapshot.products.map((product) => product.key));
   const resolved = new Map<string, string>();
+  const imported = trips.filter((trip) => trip.feedProductKey && !(trip.id in links));
+  const importedIds = new Set(imported.map((trip) => trip.id));
+  const importCounts = new Map<string, number>();
+  for (const trip of imported) {
+    const key = trip.feedProductKey!;
+    importCounts.set(key, (importCounts.get(key) ?? 0) + 1);
+  }
   for (const match of snapshot.matches) {
-    if (match.status === "auto" && !(match.tripId in links)) resolved.set(match.tripId, match.candidates[0].key);
+    const key = match.candidates[0]?.key;
+    if (match.status === "auto" && key && !(match.tripId in links) && !importedIds.has(match.tripId)) resolved.set(match.tripId, key);
+  }
+  const products = new Map(snapshot.products.map((product) => [product.key, product]));
+  for (const trip of imported) {
+    const key = trip.feedProductKey!;
+    const product = products.get(key);
+    // 兩個匯入行程填同一個商品：分不出誰對，都留給人確認。
+    if (!product || product.days !== parseDayCount(trip.days) || importCounts.get(key) !== 1) continue;
+    const destination = destinationGroup(trip.region);
+    const source = destinationGroup(product.region);
+    if (destination === source || destination === otherDestinationGroup || source === otherDestinationGroup) resolved.set(trip.id, key);
   }
   for (const [tripId, key] of Object.entries(links)) {
     if (key !== "none" && known.has(key)) resolved.set(tripId, key);
@@ -70,7 +97,7 @@ export function resolveFeedLinks(snapshot: FeedSnapshot, links: FeedLinks): Map<
   return resolved;
 }
 
-type OverlayDeparture = TripDeparture & { airline: string; from: string };
+type OverlayDeparture = TripDeparture & { airline: string; from: string; flightNo?: number };
 
 function feedDepartures(product: FeedSnapshotProduct, todayTime: number): OverlayDeparture[] {
   const used = new Set<string>();
@@ -88,11 +115,42 @@ function feedDepartures(product: FeedSnapshotProduct, todayTime: number): Overla
       note: statusNotes[departure.status],
       airline: departure.airline,
       from: departure.from === "松" ? "" : departure.from,
+      ...(departure.flightNo ? { flightNo: departure.flightNo } : {}),
     }];
   });
 }
 
 const planCity = (plan: TripPlan) => (/高雄/.test(plan.airline + plan.title) ? "高" : /台中/.test(plan.airline + plan.title) ? "中" : "");
+
+/** 團期同步用 Drive 資料夾確認後自動套用的行程，候選理由會帶這個字。這類行程的團期依方案過濾。 */
+export const pdfEvidenceReason = "Drive 資料夾佐證";
+
+/** 動態檔會出現的航空代碼（判斷方案有沒有寫可辨識的航空）。 */
+export const feedAirlineCodes: string[] = ["AE", "B7", "BR", "CI", "IT", "JX", "VZ", "7C", "BX", "KE", "LJ", "OZ", "TW", "ZE", "JL", "MM", "NH", "AK", "D7", "FD",
+  "TR", "VJ", "VN", "CA", "CX", "MU", "TK", "EK", "SQ", "TG", "7G", "NX", "CZ", "HO", "HU", "FM", "SC", "MF", "3U", "ZH"];
+
+const hasAirline = (plan: Pick<TripPlan, "airline">, code: string) => feedAirlineAliases(code).some((alias) => plan.airline.includes(alias)) ||
+  (plan.airline.toUpperCase().match(/\b[A-Z0-9]{2}\b/g) ?? ([] as string[])).includes(code);
+
+/**
+ * 這個方案收不收這一團：出發地要一樣；方案寫了可辨識的航空就要相符（「正班機」「航班詳見行程」不限）；
+ * 方案寫了適用日期（「10/15–12/31 適用」「限 2/4 出發」）就要在範圍內。
+ */
+export function planAccepts(plan: Pick<TripPlan, "airline" | "title">, departure: Pick<FeedSnapshotDeparture, "date" | "airline" | "from" | "flightNo">) {
+  const from = departure.from === "中" || departure.from === "高" ? departure.from : "";
+  if (planCity(plan as TripPlan) !== from) return false;
+  if (feedAirlineCodes.some((code) => hasAirline(plan, code)) && !hasAirline(plan, departure.airline)) return false;
+  // 方案寫了「方案 2」：只收第 2 號航班的團（舊快照沒有航班號時不看）。
+  const flights = planFlights(plan.title);
+  if (flights && departure.flightNo && !flights.has(departure.flightNo)) return false;
+  const window = planWindow(plan.title);
+  return !window || window(departure.date);
+}
+
+/** 一個商品分給好幾個行程時，每個行程只拿至少有一個方案收的團。 */
+export function departuresForPlans<T extends Pick<FeedSnapshotDeparture, "date" | "airline" | "from" | "flightNo">>(plans: Pick<TripPlan, "airline" | "title">[], departures: T[]) {
+  return departures.filter((departure) => plans.some((plan) => planAccepts(plan, departure)));
+}
 
 /**
  * 行程有多個版本（不同航空、不同出發地）時，把團期分給相符的版本：
@@ -106,7 +164,10 @@ function assignPlans(plans: TripPlan[], departures: OverlayDeparture[]): TripPla
     const sameCity = plans.filter((plan) => planCity(plan) === departure.from);
     const aliases = feedAirlineAliases(departure.airline);
     const sameAirline = sameCity.filter((plan) => aliases.some((alias) => plan.airline.includes(alias)));
-    const targets = sameAirline.length > 0 ? sameAirline : sameCity;
+    let targets = sameAirline.length > 0 ? sameAirline : sameCity;
+    // 再看航班版本：有方案寫了「方案 n」而且對得上就只給它；對不上就維持原本的分法，不會讓團不見。
+    const sameFlight = departure.flightNo ? targets.filter((plan) => planFlights(plan.title)?.has(departure.flightNo!)) : [];
+    if (sameFlight.length > 0) targets = sameFlight;
     if (targets.length === 0) return shared;
     for (const plan of targets) ids.get(plan.id)!.push(departure.id);
   }
@@ -116,14 +177,20 @@ function assignPlans(plans: TripPlan[], departures: OverlayDeparture[]): TripPla
 
 export function applyTourFeed(content: SiteContent, snapshot: FeedSnapshot | null, links: FeedLinks, todayTime: number, now = Date.now()): SiteContent {
   if (!snapshot || isFeedStale(snapshot, now)) return content;
-  const resolved = resolveFeedLinks(snapshot, links);
+  const resolved = resolveFeedLinks(snapshot, links, content.trips);
   if (resolved.size === 0) return content;
   const products = new Map(snapshot.products.map((product) => [product.key, product]));
+  const matches = new Map(snapshot.matches.map((match) => [match.tripId, match]));
   return {
     ...content,
     trips: content.trips.map((trip): Trip => {
-      const product = products.get(resolved.get(trip.id) ?? "");
-      if (!product) return trip;
+      const key = resolved.get(trip.id) ?? "";
+      const found = products.get(key);
+      if (!found) return trip;
+      const best = matches.get(trip.id)?.candidates[0];
+      // 用 Drive 佐證自動套用的（可能跟別的行程共用同一個商品）：只拿方案收的團，例如賞楓只拿楓葉季的。
+      const filtered = !(trip.id in links) && best?.key === key && best.reasons.includes(pdfEvidenceReason);
+      const product = filtered ? { ...found, departures: departuresForPlans(trip.plans, found.departures) } : found;
       const departures = feedDepartures(product, todayTime);
       // 商品還在但已經沒有未來的團：保留業務原本填的內容，不要把行程清空。
       if (departures.length === 0) return trip;

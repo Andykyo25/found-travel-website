@@ -13,7 +13,7 @@ export const metadata = { title: "團期同步", robots: { index: false, follow:
 export default async function StudioTourFeedPage() {
   const user = await requireStudioUser();
   const [{ content }, { snapshot, links }] = await Promise.all([getSiteContentWithMeta(), getTourFeedState()]);
-  const resolved = snapshot ? resolveFeedLinks(snapshot, links) : new Map<string, string>();
+  const resolved = snapshot ? resolveFeedLinks(snapshot, links, content.trips) : new Map<string, string>();
   const matches = new Map(snapshot?.matches.map((match) => [match.tripId, match]) ?? []);
   const rows: TourFeedRow[] = content.trips.map((trip) => {
     const match = matches.get(trip.id);
@@ -24,7 +24,8 @@ export default async function StudioTourFeedPage() {
       region: trip.region,
       applied: resolved.get(trip.id) ?? "",
       manual: links[trip.id] ?? "",
-      status: match?.status ?? "none",
+      imported: trip.feedProductKey,
+      status: trip.feedProductKey || (match?.status === "auto" && !resolved.has(trip.id)) ? "review" : match?.status ?? "none",
       candidates: match?.candidates.map((candidate) => ({ key: candidate.key, reasons: candidate.reasons })) ?? [],
     };
   });

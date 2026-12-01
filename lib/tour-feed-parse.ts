@@ -26,6 +26,11 @@ export type TourFeedDeparture = {
   variant: string;
   /** 台中／高雄出發的團，團號前會標「中」「高」。 */
   from: "" | "中" | "高" | "松";
+  /**
+   * 航班版本：團號前的數字（「2 BRU7CA0330A0」），沒寫是 1。行程組標題的「(2)=去:CA…」與
+   * Drive PDF 檔名的「(２)」、官網方案的「方案 2」是同一套編號。國旅與郵輪檔沒有這欄。
+   */
+  flightNo?: number;
   status: TourFeedStatus;
 };
 
@@ -170,6 +175,7 @@ export function parseTourFeed(text: string, today = new Date()): TourFeedGroup[]
     const leadText = fullWidthToHalf(lead).replace(/[\s"'*\d]/g, "");
     const from = (/[中高松]/.exec(leadText)?.[0] ?? "") as TourFeedDeparture["from"];
     const leadVariant = leadText.replace(/[中高松]/g, "").slice(0, 1);
+    const flightNo = Number(/[1-9]/.exec(fullWidthToHalf(lead))?.[0] ?? 1);
 
     group.departures.push({
       code: `${prefix}${airline}${monthDay}${match[5]}${dayDigit}`,
@@ -181,6 +187,7 @@ export function parseTourFeed(text: string, today = new Date()): TourFeedGroup[]
       variant: before || after || leadVariant,
       from,
       status: statusOf(line.slice(whole.length)),
+      flightNo,
     });
   }
   return groups.filter((item) => item.departures.length > 0);

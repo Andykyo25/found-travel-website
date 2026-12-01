@@ -36,7 +36,7 @@ test("parses dates, prices and status from tour lines without keeping private co
     ["東歐", "羅浮敦", 15, 1],
   ]);
   const [open, few, full, confirmed, nextYear, waitlist] = groups[0].departures;
-  assert.deepEqual(open, { code: "SEL6ZE1126A5", airport: "SEL", airline: "ZE", date: "2026/11/26", days: 5, price: 10900, variant: "", from: "", status: "open" });
+  assert.deepEqual(open, { code: "SEL6ZE1126A5", airport: "SEL", airline: "ZE", date: "2026/11/26", days: 5, price: 10900, variant: "", from: "", status: "open", flightNo: 1 });
   assert.equal(few.status, "few");
   assert.equal(few.variant, "特");
   assert.equal(full.status, "full");
@@ -44,7 +44,7 @@ test("parses dates, prices and status from tour lines without keeping private co
   assert.deepEqual([nextYear.date, nextYear.variant], ["2027/01/01", "柱"]);
   // 「====」沿用上一個團號的前四碼；「R」是候補，視為額滿。
   assert.deepEqual([waitlist.code, waitlist.date, waitlist.status], ["SEL7ZE0111A5", "2027/01/11", "full"]);
-  assert.deepEqual(groups[1].departures[0], { code: "ARN7CA0103A5", airport: "ARN", airline: "CA", date: "2027/01/03", days: 15, price: 139900, variant: "羅", from: "", status: "open" });
+  assert.deepEqual(groups[1].departures[0], { code: "ARN7CA0103A5", airport: "ARN", airline: "CA", date: "2027/01/03", days: 15, price: 139900, variant: "羅", from: "", status: "open", flightNo: 1 });
   const serialized = JSON.stringify(groups);
   for (const secret of ["王小明", "甲", "利潤", "促銷", "30+38", "1113"]) assert.equal(serialized.includes(secret), false, secret);
 });

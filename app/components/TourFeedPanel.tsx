@@ -12,6 +12,7 @@ export type TourFeedRow = {
   applied: string;
   /** 人工指定的值（商品 key 或 "none"）；空字串代表交給自動配對。 */
   manual: string;
+  imported?: string;
   status: "auto" | "review" | "none";
   candidates: { key: string; reasons: string[] }[];
 };
@@ -145,7 +146,7 @@ export function TourFeedPanel({
                         }
                       >
                         <option value="">
-                          {row.status === "auto" && row.candidates[0]
+                          {row.imported ? `匯入來源：${productLabel(row.imported)}${row.applied || row.manual ? "" : "（待確認）"}` : row.status === "auto" && row.candidates[0]
                             ? `自動：${productLabel(row.candidates[0].key)}`
                             : row.status === "review"
                               ? "待確認（目前不套用）"

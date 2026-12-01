@@ -12,6 +12,8 @@
  */
 import type { SiteContent, Trip, TripPlan } from "./site-content";
 import { feedAirlineAliases } from "./tour-feed-match";
+import { parseDayCount } from "./tour-feed-parse";
+import { destinationGroup, otherDestinationGroup, tripDestinationGroup } from "./destination-groups";
 
 export type DriveFile = {
   /** Drive 檔案編號。 */
@@ -21,6 +23,8 @@ export type DriveFile = {
   path: string;
   /** Drive 上最後修改的時間（ISO）。 */
   modified: string;
+  size?: number;
+  sha256?: string;
 };
 
 /** 業務手動指定：方案（drivePlanKey）→ Drive 檔案編號；"none" 代表這個方案的 PDF 不要跟 Drive 連動。 */
@@ -55,6 +59,7 @@ export type DrivePlanState = {
   driveName: string;
   drivePath: string;
   linkedBy: "auto" | "manual" | "";
+  verifiedBy?: "sha256" | "import";
   /** 官網目前顯示的版本對應到 Drive 的哪一次修改（ISO）；"" 代表還沒對上版本。 */
   driveVersion: string;
   /** 從 Drive 下載換上去的 PDF；"" 代表官網內容裡原本的 PDF 就是最新的。 */
@@ -71,6 +76,7 @@ export type DrivePdfState = {
   /** 最近一次同步失敗的原因與時間；成功時沒有這兩個欄位。 */
   error?: string;
   errorAt?: string;
+  fingerprintImpact?: { reviewedBefore: number; reviewedAfter: number; clearedByHash: number; formerlyMissing: number };
   plans: Record<string, DrivePlanState>;
 };
 
@@ -134,18 +140,59 @@ function planCity(plan: Pick<TripPlan, "airline" | "title" | "departureAirport">
   return /高雄|小港/.test(text) ? "高" : /台中|臺中/.test(text) ? "中" : /台南|臺南/.test(text) ? "南" : "";
 }
 
+/**
+ * 資料夾的出發地。「高／江西」「28.高/芬蘭」的單字要在字段開頭（前面不是中文字），
+ * 否則「江南／六」「江南＝CI」的「南」會被當成台南出發。
+ */
 function pathCity(path: string) {
   const text = path.normalize("NFKC");
-  return /高雄|高[=／/]|高出/.test(text) ? "高" : /台中|臺中|中[=／/]/.test(text) ? "中" : /台南|臺南|南[=／/]/.test(text) ? "南" : "";
+  const lead = (char: string) => new RegExp(`(?<!\\p{Script=Han})${char}[=／/]`, "u").test(text);
+  return /高雄|高出/.test(text) || lead("高") ? "高" : /台中|臺中/.test(text) || lead("中") ? "中" : /台南|臺南/.test(text) || lead("南") ? "南" : "";
 }
 
-const airlineWords = ["亞航", "酷航", "星宇", "華航", "長榮", "虎航", "國泰", "樂桃", "易斯達", "濟州", "德威", "真航空", "釜山航空", "大韓", "韓亞", "越捷", "吉祥", "國航", "東航", "南航", "土航", "華信", "立榮"];
+// 「濟州」是地名也是航空，只認「濟州航空」，免得濟州的行程都被當成濟州航空。
+const airlineWords = ["亞航", "酷航", "星宇", "華航", "長榮", "虎航", "國泰", "樂桃", "易斯達", "濟州航空", "德威", "真航空", "釜山航空", "大韓", "韓亞", "越捷", "吉祥", "國航", "東航", "南航", "土航", "華信", "立榮"];
 
 function airlineMatches(plan: Pick<TripPlan, "airline">, path: string) {
   const text = path.normalize("NFKC");
   const codes = text.match(/\b[A-Z0-9]{2}\b/g) ?? [];
-  if (codes.some((code) => feedAirlineAliases(code).some((alias) => plan.airline.includes(alias)))) return true;
+  const planCodes: string[] = plan.airline.toUpperCase().match(/\b[A-Z0-9]{2}\b/g) ?? [];
+  if (codes.some((code) => planCodes.includes(code) || feedAirlineAliases(code).some((alias) => plan.airline.includes(alias)))) return true;
   return airlineWords.some((word) => text.includes(word) && plan.airline.includes(word));
+}
+
+/** 內容相同也可能放在錯的版本資料夾。明示的出發地、航空或天數有衝突就保留人工確認。 */
+export function conflictsWithPdfSource(trip: Pick<Trip, "days" | "region" | "badge">, plan: Pick<TripPlan, "airline" | "title" | "departureAirport">, file: DriveFile) {
+  const city = (text: string) => pathCity(text) || (/台北|臺北|桃園|松山|北出|TPE|TSA/i.test(text) ? "北" : /KHH/i.test(text) ? "高" : /RMQ/i.test(text) ? "中" : "");
+  const siteCity = city([plan.departureAirport, plan.title, plan.airline].join(" "));
+  const siteDays = parseDayCount(trip.days);
+  const destination = tripDestinationGroup(trip);
+  const hasKnownAirline = (text: string) => airlineWords.some((word) => text.includes(word)) ||
+    (text.toUpperCase().match(/\b[A-Z0-9]{2}\b/g) ?? []).some((code) => feedAirlineAliases(code).length > 0);
+  // 資料夾的天數常是整組的（「亞航五天」底下放了「6D4N」的檔）：檔名有寫天數就只看檔名。
+  const nameDays = parseDayCount(file.name) ?? (Number(/(\d{1,2})D\d{0,2}N/i.exec(file.name.normalize("NFKC"))?.[1]) || null);
+  for (const text of [file.path, file.name]) {
+    const sourceDestination = destinationGroup(text);
+    if (destination !== otherDestinationGroup && sourceDestination !== otherDestinationGroup && destination !== sourceDestination) return true;
+    const sourceCity = city(text);
+    const days = text === file.name ? nameDays : nameDays ? null : parseDayCount(text);
+    if ((sourceCity && siteCity && sourceCity !== siteCity) || (siteDays && days && siteDays !== days)) return true;
+    if (hasKnownAirline(plan.airline) && hasKnownAirline(text) && !airlineMatches(plan, text)) return true;
+  }
+  return false;
+}
+
+/**
+ * 在 Drive 清單裡找跟官網 PDF 逐位元相同的檔。
+ * 讀不到內容的檔只有在「大小相同」或「檔名是候選」時才讓結果不算數：
+ * 大小不明又跟這份無關的壞檔，不該讓每個方案都卡住。
+ */
+export function fingerprintMatch(hash: string, size: number, files: DriveFile[], specifiedId?: string, related: Iterable<string> = []): { file?: DriveFile; candidates: string[]; incomplete: boolean } {
+  const near = new Set(related);
+  const possible = files.filter((file) => (!specifiedId || file.id === specifiedId) && (!file.size || file.size === size));
+  const exact = possible.filter((file) => hash && file.sha256 === hash);
+  const incomplete = !hash || possible.some((file) => !file.sha256 && (file.size === size || near.has(file.id) || file.id === specifiedId));
+  return { candidates: exact.map((file) => file.id), incomplete, file: !incomplete && exact.length === 1 ? exact[0] : undefined };
 }
 
 /** 方案名稱裡可以拿來認資料夾的字，例如「台北出發・早去晚回」的「早去晚回」。出發地與日期不算。 */
@@ -292,7 +339,8 @@ function overlayKey(trip: Trip, plan: TripPlan, state: DrivePdfState, links: Dri
   const key = drivePlanKey(trip.id, plan.id);
   const entry = state.plans[key];
   if (!entry?.pdfKey || entry.baseUrl !== plan.documentUrl) return "";
-  if (links[key] === "none") return "";
+  const source = links[key] ?? plan.driveFileId;
+  if (source && source !== entry.driveId) return "";
   return entry.pdfKey;
 }
 
@@ -320,7 +368,7 @@ export type DrivePlanStatus = "off" | "unchecked" | "replaced" | "current" | "ch
 
 export function drivePlanStatus(
   tripId: string,
-  plan: Pick<TripPlan, "id" | "documentUrl">,
+  plan: Pick<TripPlan, "id" | "documentUrl" | "driveFileId">,
   state: DrivePdfState | null,
   links: DrivePdfLinks,
 ): DrivePlanStatus {
@@ -329,6 +377,8 @@ export function drivePlanStatus(
   const entry = state?.plans[key];
   if (!entry) return "unchecked";
   if (entry.baseUrl !== plan.documentUrl) return "changed-on-site";
+  const source = links[key] ?? plan.driveFileId;
+  if (source && entry.driveId && entry.driveId !== source) return "unchecked";
   if (entry.problem) return entry.problem;
   return entry.pdfKey ? "replaced" : "current";
 }

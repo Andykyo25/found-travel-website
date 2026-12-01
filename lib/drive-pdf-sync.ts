@@ -1,13 +1,16 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { getSiteContentWithMeta, type Trip, type TripPlan } from "./site-content";
-import { isRailwayStorageConfigured, readTripPdfInfo, uploadTripPdf } from "./railway-storage";
+import { isRailwayStorageConfigured, readTripPdfInfo, readTripPdfObject, uploadTripPdf } from "./railway-storage";
 import { tripPdfKeyFromDocumentUrl } from "./storage-keys";
-import { storeTripPdfText } from "./trip-pdf-content";
-import { listFeedFiles, openFeedSession, TourFeedError } from "./tour-feed-sync";
+import { isTourFeedConfigured, listFeedFiles, openFeedSession, TourFeedError } from "./tour-feed-sync";
 import {
   autoLinkPlan,
   drivePlanKey,
+  conflictsWithPdfSource,
+  fingerprintMatch,
   findReplacement,
+  drivePlanStatus,
   flattenDriveTree,
   isDraftPath,
   isDriveFileId,
@@ -86,8 +89,8 @@ async function driveFileSize(id: string) {
       cache: "no-store",
     });
     await response.body?.cancel();
-    const total = /\/(\d+)$/.exec(response.headers.get("content-range") ?? "");
-    return total ? Number(total[1]) : 0;
+    const total = /^bytes 0-0\/(\d+)$/i.exec(response.headers.get("content-range") ?? "");
+    return response.status === 206 && total ? Number(total[1]) : 0;
   } catch {
     return 0;
   }
@@ -132,6 +135,46 @@ function checkNothingVanished(files: DriveFile[], previous: DriveFile[] | undefi
 
 type PlanJob = { trip: Trip; plan: TripPlan; key: string; contentKey: string };
 
+const digest = (bytes: Uint8Array) => createHash("sha256").update(bytes).digest("hex");
+
+function tracksExisting(job: PlanJob, previous: DrivePlanState | undefined, byId: Map<string, DriveFile>) {
+  return previous?.baseUrl === job.plan.documentUrl && previous.linkedBy === "auto" && byId.has(previous.driveId) &&
+    (!job.plan.driveFileId || (previous.driveId === job.plan.driveFileId && previous.verifiedBy === "import"));
+}
+
+/** 一個同步批次每份官網 PDF 只讀一次。Drive 只有相同 ID、相同已知版本才沿用指紋。 */
+async function prepareFingerprints(jobs: PlanJob[], files: DriveFile[], cached: DriveFile[], state: DrivePdfState | null, links: DrivePdfLinks) {
+  const byId = new Map(files.map((file) => [file.id, file]));
+  const oldFiles = new Map(cached.map((file) => [file.id, file]));
+  const targets = new Set<string>();
+  for (const job of jobs) {
+    if (links[job.key] || tracksExisting(job, state?.plans[job.key], byId)) continue;
+    targets.add(job.contentKey);
+  }
+  const site = new Map<string, { hash: string; size: number }>();
+  const sizes = new Set<number>();
+  await eachLimit([...targets], concurrency, async (key) => {
+    const bytes = await readTripPdfObject(key).catch(() => null);
+    if (bytes?.length && bytes.length <= maxPdfBytes && looksLikePdf(bytes)) {
+      site.set(key, { hash: digest(bytes), size: bytes.length });
+      sizes.add(bytes.length);
+    }
+  });
+  await eachLimit(files, concurrency, async (file) => {
+    const cached = oldFiles.get(file.id);
+    if (file.modified && file.modified === cached?.modified) {
+      file.size = cached.size;
+      file.sha256 = cached.sha256;
+    }
+    if (!sizes.size || file.sha256) return;
+    file.size ||= await driveFileSize(file.id);
+    if (file.size && !sizes.has(file.size)) return;
+    const bytes = await downloadDrivePdf(file.id).catch(() => null);
+    if (bytes) { file.size = bytes.length; file.sha256 = digest(bytes); }
+  });
+  return site;
+}
+
 /** 一次同步裡，同一份官網 PDF 只向 Bucket 問一次檔名與大小。 */
 function infoReader() {
   const cache = new Map<string, Promise<{ filename: string; size: number } | null>>();
@@ -145,6 +188,7 @@ async function replaceWithDrive(file: DriveFile, now: string) {
   const bytes = await downloadDrivePdf(file.id);
   const pdfKey = await uploadTripPdf(bytes, file.name, "drive-sync");
   // 每日行程跟著新 PDF 重新整理；失敗只記錄，不影響換檔。
+  const { storeTripPdfText } = await import("./trip-pdf-content");
   await storeTripPdfText(pdfKey, bytes);
   return { pdfKey, driveVersion: file.modified || now, replacedAt: now };
 }
@@ -155,10 +199,11 @@ type PlanContext = {
   files: DriveFile[];
   byId: Map<string, DriveFile>;
   info: ReturnType<typeof infoReader>;
+  site: Map<string, { hash: string; size: number }>;
   now: string;
 };
 
-type Linked = { file: DriveFile; linkedBy: "auto" | "manual"; sourceName?: string };
+type Linked = { file: DriveFile; linkedBy: "auto" | "manual"; sourceName?: string; verifiedBy?: DrivePlanState["verifiedBy"] };
 /** 第一步的結果：對到的檔，或已經可以定案的狀態（找不到、同名不只一個…）。 */
 type Resolved = Linked | { settled: DrivePlanState };
 
@@ -168,7 +213,7 @@ function keptFrom(previous: DrivePlanState | undefined, sameBase: boolean) {
     : { pdfKey: "", driveVersion: "" };
 }
 
-/** 1. 這個方案對到 Drive 上哪個檔：業務指定的 → 之前自動對到的 → 用檔名找。 */
+/** 人工綁定優先。新的自動綁定必須驗證內容，檔名只提供後台候選。 */
 async function resolveFile(job: PlanJob, context: PlanContext): Promise<Resolved> {
   const { plan, contentKey } = job;
   const { previous, link, files, byId, info } = context;
@@ -184,7 +229,7 @@ async function resolveFile(job: PlanJob, context: PlanContext): Promise<Resolved
     return {
       settled: {
         ...base,
-        ...kept,
+        ...(known ? kept : { pdfKey: "", driveVersion: "" }),
         driveId: link,
         driveName: known ? previous.driveName : "",
         drivePath: known ? previous.drivePath : "",
@@ -193,16 +238,33 @@ async function resolveFile(job: PlanJob, context: PlanContext): Promise<Resolved
       },
     };
   }
-  if (sameBase && previous?.linkedBy === "auto" && previous.driveId) {
-    const file = byId.get(previous.driveId) ?? findReplacement(previous, files);
-    if (file) return { file, linkedBy: "auto", sourceName };
-    return {
-      settled: { ...base, ...kept, driveId: previous.driveId, driveName: previous.driveName, drivePath: previous.drivePath, linkedBy: "auto", problem: "missing" },
-    };
-  }
+  // 之前自動對到、已經在用的檔：照舊沿用（不重新挑毛病，免得官網退回舊 PDF）。
+  if (previous && tracksExisting(job, previous, byId)) return { file: byId.get(previous.driveId)!, linkedBy: "auto", sourceName, verifiedBy: previous.verifiedBy };
+  const specified = plan.driveFileId;
+  const wasAuto = sameBase && previous?.linkedBy === "auto" && Boolean(previous.driveId) && !specified;
+  // 原本的檔不見了：業務常是刪掉舊檔、在同一個資料夾放同名的新檔。
+  const replacement = wasAuto ? findReplacement(previous!, files) : null;
+  if (replacement) return { file: replacement, linkedBy: "auto", sourceName };
+
   const name = sourceName ?? ((await info(contentKey))?.filename || (/\.pdf$/i.test(plan.documentName) ? plan.documentName : ""));
   const found = autoLinkPlan(plan, name, files);
-  if ("file" in found) return { file: found.file, linkedBy: "auto", sourceName: name };
+  const named = "file" in found ? [found.file.id] : found.problem === "ambiguous" ? found.candidates.map((f) => f.id) : [];
+  const local = context.site.get(contentKey);
+  const exact = fingerprintMatch(local?.hash ?? "", local?.size ?? 0, files, specified, named);
+  const file = exact.file;
+  if (file && !isDraftPath(file.path) && !conflictsWithPdfSource(job.trip, plan, file)) {
+    // 兩邊已逐位元相同。本輪只綁來源，不再下載一次，也不必換官網文件。
+    return { settled: { ...base, sourceName: name, driveId: file.id, driveName: file.name, drivePath: file.path, linkedBy: "auto",
+      verifiedBy: specified ? "import" : "sha256", pdfKey: "", driveVersion: file.modified } };
+  }
+  // 檔名唯一對上、路徑沒有矛盾、內容比對也沒指向別的檔：照 main 的做法自動綁，之後由版本比較決定要不要換。
+  if (!specified && "file" in found && (exact.candidates.length === 0 || exact.candidates.includes(found.file.id)) &&
+      !conflictsWithPdfSource(job.trip, plan, found.file)) {
+    return { file: found.file, linkedBy: "auto", sourceName: name };
+  }
+  const hints = specified ? (byId.has(specified) ? [specified] : []) : named;
+  const candidates = [...new Set([...exact.candidates, ...hints])];
+  const missing = specified || wasAuto;
   return {
     settled: {
       baseUrl: plan.documentUrl,
@@ -211,12 +273,43 @@ async function resolveFile(job: PlanJob, context: PlanContext): Promise<Resolved
       driveName: "",
       drivePath: "",
       linkedBy: "",
-      pdfKey: "",
-      driveVersion: "",
-      problem: found.problem,
-      ...(found.problem === "ambiguous" ? { candidates: found.candidates.map((candidate) => candidate.id) } : {}),
+      // 之前自動對到的檔找不到或不確定時，官網繼續用之前換上的版本。
+      ...(wasAuto ? kept : { pdfKey: "", driveVersion: "" }),
+      problem: candidates.length ? "ambiguous" : missing ? "missing" : exact.incomplete ? "failed" : "unmatched",
+      ...(candidates.length ? { candidates } : {}),
     },
   };
+}
+
+/**
+ * 一個行程的方案一起處理：同名檔分不出來的，看同行程其他方案已經用掉哪個檔，
+ * 剩一個就是它（台北出發、早去晚回各放一份同名檔的情況）。
+ */
+async function reconcileTrip(jobs: PlanJob[], contextFor: (job: PlanJob) => PlanContext) {
+  const resolved = new Map<string, Resolved>();
+  for (const job of jobs) resolved.set(job.key, await resolveFile(job, contextFor(job)));
+  const usedBy = (key: string) => {
+    const result = resolved.get(key)!;
+    return "file" in result ? result.file.id : result.settled.driveId;
+  };
+  for (const job of jobs) {
+    const current = resolved.get(job.key)!;
+    if (!("settled" in current) || current.settled.problem !== "ambiguous" || job.plan.driveFileId) continue;
+    const taken = jobs.filter((other) => other.key !== job.key).map((other) => usedBy(other.key)).filter(Boolean);
+    const id = resolveBySiblings(current.settled.candidates ?? [], taken);
+    const context = contextFor(job);
+    const file = id ? context.byId.get(id) : undefined;
+    if (!file || conflictsWithPdfSource(job.trip, job.plan, file)) continue;
+    const local = context.site.get(job.contentKey);
+    // 剩下的那個檔跟官網內容相同：只記來源，不必下載換檔。
+    if (local?.hash && file.sha256 === local.hash && !isDraftPath(file.path)) {
+      resolved.set(job.key, { settled: { baseUrl: job.plan.documentUrl, sourceName: current.settled.sourceName, driveId: file.id, driveName: file.name,
+        drivePath: file.path, linkedBy: "auto", verifiedBy: "sha256", pdfKey: "", driveVersion: file.modified } });
+    } else {
+      resolved.set(job.key, { file, linkedBy: "auto", sourceName: current.settled.sourceName });
+    }
+  }
+  return resolved;
 }
 
 /** 2. 對到檔之後，要不要換成 Drive 的版本。 */
@@ -233,9 +326,10 @@ async function settlePlan(job: PlanJob, linked: Linked, context: PlanContext): P
     driveName: file.name,
     drivePath: file.path,
     linkedBy,
+    ...(linked.verifiedBy ? { verifiedBy: linked.verifiedBy } : {}),
   };
   const sameFile = sameBase && previous?.driveId === file.id;
-  const keptForFile = sameFile ? kept : { pdfKey: kept.pdfKey, driveVersion: "" };
+  const keptForFile = sameFile ? kept : { pdfKey: "", driveVersion: "" };
   if (isDraftPath(file.path)) return { ...entry, ...keptForFile, problem: "draft" };
 
   const replace = async (fallback: typeof kept): Promise<DrivePlanState> => {
@@ -274,34 +368,6 @@ async function settlePlan(job: PlanJob, linked: Linked, context: PlanContext): P
   };
 }
 
-/**
- * 一個行程的方案一起處理：先決定各自對到哪個檔；同名檔分不出來的，
- * 看同行程其他方案已經用掉哪個檔；最後再決定要不要換。
- */
-async function reconcileTrip(jobs: PlanJob[], contextFor: (job: PlanJob) => PlanContext): Promise<Map<string, DrivePlanState>> {
-  const resolved = new Map<string, Resolved>();
-  for (const job of jobs) resolved.set(job.key, await resolveFile(job, contextFor(job)));
-
-  for (const job of jobs) {
-    const current = resolved.get(job.key)!;
-    if (!("settled" in current) || current.settled.problem !== "ambiguous") continue;
-    const taken = jobs.flatMap((other) => {
-      const result = resolved.get(other.key)!;
-      return other.key !== job.key && "file" in result ? [result.file.id] : [];
-    });
-    const id = resolveBySiblings(current.settled.candidates ?? [], taken);
-    const file = id ? contextFor(job).byId.get(id) : undefined;
-    if (file) resolved.set(job.key, { file, linkedBy: "auto", sourceName: current.settled.sourceName });
-  }
-
-  const results = new Map<string, DrivePlanState>();
-  for (const job of jobs) {
-    const current = resolved.get(job.key)!;
-    results.set(job.key, "settled" in current ? current.settled : await settlePlan(job, current, contextFor(job)));
-  }
-  return results;
-}
-
 /** 依行程分組；業務設定「不要連動」的方案不留紀錄。 */
 function planJobs(trips: Trip[], links: DrivePdfLinks): PlanJob[][] {
   return trips
@@ -314,6 +380,50 @@ function planJobs(trips: Trip[], links: DrivePdfLinks): PlanJob[][] {
       }),
     )
     .filter((jobs) => jobs.length > 0);
+}
+
+const reviewStatuses = new Set(["ambiguous", "site-newer", "failed"]);
+
+function fingerprintImpact(jobs: PlanJob[], previous: DrivePdfState, state: DrivePdfState, links: DrivePdfLinks, verified: Set<string>) {
+  let reviewedBefore = 0, reviewedAfter = 0, clearedByHash = 0, formerlyMissing = 0;
+  for (const { key, trip, plan } of jobs) {
+    if (previous.plans[key]?.baseUrl !== plan.documentUrl) continue;
+    const before = drivePlanStatus(trip.id, plan, previous, links);
+    const after = drivePlanStatus(trip.id, plan, state, links);
+    if (reviewStatuses.has(before)) reviewedBefore++;
+    if (reviewStatuses.has(after)) reviewedAfter++;
+    if (after !== "current" || !verified.has(key)) continue;
+    if (reviewStatuses.has(before)) clearedByHash++;
+    if (before === "missing" || before === "unmatched") formerlyMissing++;
+  }
+  return { reviewedBefore, reviewedAfter, clearedByHash, formerlyMissing };
+}
+
+/** 離線試算前次同步的待審案件，唯讀取用 Bucket 與 Drive，不下載替換版本或寫入紀錄。 */
+export async function previewDriveFingerprintImpact() {
+  if (!isRailwayStorageConfigured()) throw new TourFeedError("需要唯讀的正式 Bucket 連線，才能取得同步基準");
+  const [{ state, links }, cached, { content }] = await Promise.all([readDrivePdfStateFresh(), readDriveFiles(), getSiteContentWithMeta()]);
+  if (!state || !cached) throw new TourFeedError("沒有上次同步的紀錄或 Drive 清單可供比較");
+  const groups = planJobs(content.trips, links).map((tripJobs) => tripJobs.filter((job) => state.plans[job.key]?.baseUrl === job.plan.documentUrl && !links[job.key]));
+  const jobs = groups.flat();
+  const files = isTourFeedConfigured() ? await fetchDriveFiles() : cached.files.map((file) => ({ ...file }));
+  checkNothingVanished(files, cached.files);
+  const byId = new Map(files.map((file) => [file.id, file]));
+  const site = await prepareFingerprints(jobs, files, cached.files, state, links);
+  const info = infoReader();
+  const projected = { ...state, plans: { ...state.plans } };
+  const verified = new Set<string>();
+  // 對到檔、要再比版本的方案（會下載 Drive 檔）不在試算裡處理，沿用上次的狀態。
+  const contextFor = (job: PlanJob): PlanContext => ({ previous: state.plans[job.key], files, byId, site, info, now: state.syncedAt, link: undefined });
+  await eachLimit(groups, concurrency, async (tripJobs) => {
+    for (const [key, result] of await reconcileTrip(tripJobs, contextFor)) {
+      if (!("settled" in result)) continue;
+      projected.plans[key] = result.settled;
+      if (result.settled.verifiedBy) verified.add(key);
+    }
+  });
+  return { baseline: state.syncedAt, catalogue: isTourFeedConfigured() ? "live" : cached.fetchedAt, compared: jobs.length,
+    ...fingerprintImpact(jobs, state, projected, links, verified) };
 }
 
 export type DrivePdfSyncResult = { syncedAt: string; plans: number; replaced: number; problems: number };
@@ -341,21 +451,30 @@ async function runSync(): Promise<DrivePdfSyncResult> {
   const { state: previous, links } = await readDrivePdfStateFresh();
   try {
     const files = await fetchDriveFiles();
-    checkNothingVanished(files, (await readDriveFiles())?.files);
+    const cached = (await readDriveFiles())?.files;
+    checkNothingVanished(files, cached);
     const now = new Date().toISOString();
-    await saveDriveFiles({ fetchedAt: now, files });
 
     const { content } = await getSiteContentWithMeta();
     const byId = new Map(files.map((file) => [file.id, file]));
     const info = infoReader();
     const plans: Record<string, DrivePlanState> = {};
-    const linkFor = (key: string) => (links[key] && links[key] !== "none" ? links[key] : undefined);
-    const contextFor = (job: PlanJob): PlanContext => ({ previous: previous?.plans[job.key], link: linkFor(job.key), files, byId, info, now });
-    await eachLimit(planJobs(content.trips, links), concurrency, async (jobs) => {
-      for (const [key, entry] of await reconcileTrip(jobs, contextFor)) plans[key] = entry;
+    const groups = planJobs(content.trips, links);
+    const jobs = groups.flat();
+    const site = await prepareFingerprints(jobs, files, cached ?? [], previous, links);
+    await saveDriveFiles({ fetchedAt: now, files });
+    const verified = new Set<string>();
+    const contextFor = (job: PlanJob): PlanContext => ({ previous: previous?.plans[job.key], link: links[job.key], files, byId, site, info, now });
+    await eachLimit(groups, concurrency, async (tripJobs) => {
+      const resolved = await reconcileTrip(tripJobs, contextFor);
+      for (const job of tripJobs) {
+        const result = resolved.get(job.key)!;
+        if ("settled" in result && result.settled.verifiedBy) verified.add(job.key);
+        plans[job.key] = "settled" in result ? result.settled : await settlePlan(job, result, contextFor(job));
+      }
     });
-
     const state: DrivePdfState = { syncedAt: now, plans };
+    if (previous) state.fingerprintImpact = fingerprintImpact(jobs, previous, state, links, verified);
     await saveDrivePdfState(state);
     const entries = Object.values(plans);
     return {
@@ -367,7 +486,7 @@ async function runSync(): Promise<DrivePdfSyncResult> {
   } catch (error) {
     // 記下失敗原因給後台看；上一次的結果照常套用。
     const reason = error instanceof TourFeedError ? error.message : "原因不明";
-    await saveDrivePdfState({ syncedAt: previous?.syncedAt ?? "", plans: previous?.plans ?? {}, error: reason, errorAt: new Date().toISOString() }).catch(
+    await saveDrivePdfState({ ...previous, syncedAt: previous?.syncedAt ?? "", plans: previous?.plans ?? {}, error: reason, errorAt: new Date().toISOString() }).catch(
       (saveError) => console.error("Unable to record Drive PDF sync failure", saveError),
     );
     throw error;
@@ -393,7 +512,7 @@ export function replacePlanWithDrive(tripId: string, planId: string): Promise<Dr
     }
     const { state, links } = await readDrivePdfStateFresh();
     const previous = state?.plans[key];
-    const driveId = links[key] && links[key] !== "none" ? links[key] : previous?.driveId;
+    const driveId = links[key] ?? plan.driveFileId ?? (previous?.baseUrl === plan.documentUrl ? previous.driveId : undefined);
     const file = (await readDriveFiles())?.files.find((item) => item.id === driveId);
     if (!file) throw new TourFeedError("Drive 檔案清單裡找不到這個檔，請先按「立即同步」");
 
