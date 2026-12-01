@@ -67,3 +67,8 @@ export async function saveTourFeedLink(tripId: string, key: string | null) {
   loadedAt = Date.now();
   return links;
 }
+
+/** 同步用：直接讀 Bucket 裡最新的人工指定，不用記憶體裡的舊資料。 */
+export async function readTourFeedLinksFresh(): Promise<FeedLinks> {
+  return asLinks(await readTourFeedObject("links"));
+}

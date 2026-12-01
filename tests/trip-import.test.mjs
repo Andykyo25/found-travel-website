@@ -80,10 +80,11 @@ test("source-aware imports retain their exact product and PDF version across nor
   ready.plans[0].documentUrl = "/api/trip-pdf?key=trip-pdfs/2.pdf";
   assert.equal(normalizeSiteContent({ ...defaultSiteContent, trips: [ready] }).trips[0].plans[0].driveFileId, undefined);
   const snapshot = { products: [{ key, days: 6, region: "北海道" }], matches: [{ tripId: "other", status: "auto", candidates: [{ key }] }] };
-  assert.deepEqual([...resolveFeedLinks(snapshot, {}, [ready])], [["a", key]]);
+  // 匯入或人工指定只決定自己用哪個商品，不會把別的行程已自動套用的同一商品拿掉。
+  assert.deepEqual([...resolveFeedLinks(snapshot, {}, [ready])], [["other", key], ["a", key]]);
   assert.deepEqual([...resolveFeedLinks(snapshot, { a: "none" }, [ready])], [["other", key]]);
-  assert.deepEqual([...resolveFeedLinks(snapshot, { staff: key }, [ready])], [["staff", key]]);
-  assert.deepEqual([...resolveFeedLinks(snapshot, {}, [ready, { ...ready, id: "b" }])], []);
+  assert.deepEqual([...resolveFeedLinks(snapshot, { staff: key }, [ready])], [["other", key], ["a", key], ["staff", key]]);
+  assert.deepEqual([...resolveFeedLinks(snapshot, {}, [ready, { ...ready, id: "b" }])], [["other", key]]);
   assert.deepEqual([...resolveFeedLinks({ products: [], matches: [] }, {}, [ready])], []);
 });
 

@@ -68,7 +68,7 @@ test("flattens the folder tree into PDFs with Taipei times converted to UTC", ()
 
 const files = flattenDriveTree(tree);
 
-test("a read-only audit and the next sync agree on savings and keep duplicate PDFs pending", async (t) => {
+test("a read-only audit and the next sync agree on savings; a duplicate PDF resolves only through its sibling", async (t) => {
   const { S3Client } = await import("@aws-sdk/client-s3");
   const { previewDriveFingerprintImpact, syncDrivePdfs } = await import("../lib/drive-pdf-sync.ts");
   const { defaultSiteContent } = await import("../lib/site-content.ts");
@@ -112,12 +112,15 @@ test("a read-only audit and the next sync agree on savings and keep duplicate PD
   });
   const audit = await previewDriveFingerprintImpact();
   assert.deepEqual(writes, []);
-  assert.deepEqual([audit.reviewedBefore, audit.reviewedAfter, audit.clearedByHash, audit.formerlyMissing], [3, 1, 2, 1]);
+  assert.deepEqual([audit.reviewedBefore, audit.reviewedAfter, audit.clearedByHash, audit.formerlyMissing], [3, 0, 3, 1]);
   await syncDrivePdfs();
   assert.deepEqual(writes, ["drive-pdf/files.json", "drive-pdf/state.json"]);
   const saved = stored.get("drive-pdf/state.json");
-  assert.deepEqual(saved.fingerprintImpact, { reviewedBefore: 3, reviewedAfter: 1, clearedByHash: 2, formerlyMissing: 1 });
-  assert.deepEqual(saved.plans["sample:p2"].candidates.sort(), ["example000002", "example000003"]);
+  assert.deepEqual(saved.fingerprintImpact, { reviewedBefore: 3, reviewedAfter: 0, clearedByHash: 3, formerlyMissing: 1 });
+  // 兩個 Drive 檔內容相同：p4 匯入時指定了 example000002，剩下的 example000003 才是 p2 的；內容已相同，不必換檔。
+  assert.equal(saved.plans["sample:p2"].driveId, "example000003");
+  assert.equal(saved.plans["sample:p2"].verifiedBy, "sha256");
+  assert.equal(saved.plans["sample:p2"].pdfKey, "");
   assert.equal(saved.plans["sample:p4"].verifiedBy, "import");
   await syncDrivePdfs();
   assert.equal(stored.get("drive-pdf/state.json").fingerprintImpact.clearedByHash, 0);
@@ -132,9 +135,23 @@ test("fingerprints require unique complete evidence even for renamed PDFs", () =
   assert.equal(fingerprintMatch("different", 42, [a], "a").file, undefined);
   const trip = { days: "5日", region: "大阪", badge: "日本" };
   const plan = { departureAirport: "桃園", title: "台北出發", airline: "長榮航空" };
-  for (const path of ["高雄出發", "大阪 > 華航", "大阪 > 六日", "韓國 > 釜山"]) {
+  for (const path of ["高雄出發", "大阪 > 華航", "大阪 > 六日", "韓國 > 釜山", "28.高/大阪"]) {
     assert.equal(conflictsWithPdfSource(trip, plan, { path, name: "新版.pdf" }), true, path);
   }
+  // 「江南」的南不是台南出發；「濟州」是地名不是濟州航空；資料夾寫五天但檔名寫 6D4N 時看檔名。
+  const china = { days: "6日", region: "江南", badge: "" };
+  for (const path of ["02.大陸A > 2.江南／六 > 0.快閃6日", "02.大陸A > 3-5.江南＝CI > 1.江南"]) {
+    assert.equal(conflictsWithPdfSource(china, { ...plan, airline: "中華航空" }, { path, name: "快閃江南CI六日遊.pdf" }), false, path);
+  }
+  assert.equal(conflictsWithPdfSource({ days: "5日", region: "濟州", badge: "韓國" }, { ...plan, airline: "易斯達航空" },
+    { path: "11.韓國 > 1.濟州", name: "特惠濟州五日.pdf" }), false);
+  assert.equal(conflictsWithPdfSource({ days: "6日", region: "吉隆坡", badge: "" }, { ...plan, airline: "亞洲航空" },
+    { path: "05.新馬 > 2.吉隆坡 > 1.亞航五天", name: "精彩吉隆坡6D4N-亞航.pdf" }), false);
+  // 讀不到內容的檔：大小不明又跟這份無關就不擋；同大小或檔名是候選才算不完整。
+  const broken = { id: "x" };
+  assert.equal(fingerprintMatch("equal", 42, [a, broken]).file, a);
+  assert.equal(fingerprintMatch("equal", 42, [a, broken], undefined, ["x"]).file, undefined);
+  assert.equal(fingerprintMatch("equal", 42, [a, { ...broken, size: 42 }]).file, undefined);
 });
 const plan = (overrides = {}) => ({ id: "p1", airline: "易斯達航空", title: "台北出發", departureAirport: "桃園", ...overrides });
 

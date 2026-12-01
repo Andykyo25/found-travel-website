@@ -140,12 +140,18 @@ function planCity(plan: Pick<TripPlan, "airline" | "title" | "departureAirport">
   return /高雄|小港/.test(text) ? "高" : /台中|臺中/.test(text) ? "中" : /台南|臺南/.test(text) ? "南" : "";
 }
 
+/**
+ * 資料夾的出發地。「高／江西」「28.高/芬蘭」的單字要在字段開頭（前面不是中文字），
+ * 否則「江南／六」「江南＝CI」的「南」會被當成台南出發。
+ */
 function pathCity(path: string) {
   const text = path.normalize("NFKC");
-  return /高雄|高[=／/]|高出/.test(text) ? "高" : /台中|臺中|中[=／/]/.test(text) ? "中" : /台南|臺南|南[=／/]/.test(text) ? "南" : "";
+  const lead = (char: string) => new RegExp(`(?<!\\p{Script=Han})${char}[=／/]`, "u").test(text);
+  return /高雄|高出/.test(text) || lead("高") ? "高" : /台中|臺中/.test(text) || lead("中") ? "中" : /台南|臺南/.test(text) || lead("南") ? "南" : "";
 }
 
-const airlineWords = ["亞航", "酷航", "星宇", "華航", "長榮", "虎航", "國泰", "樂桃", "易斯達", "濟州", "德威", "真航空", "釜山航空", "大韓", "韓亞", "越捷", "吉祥", "國航", "東航", "南航", "土航", "華信", "立榮"];
+// 「濟州」是地名也是航空，只認「濟州航空」，免得濟州的行程都被當成濟州航空。
+const airlineWords = ["亞航", "酷航", "星宇", "華航", "長榮", "虎航", "國泰", "樂桃", "易斯達", "濟州航空", "德威", "真航空", "釜山航空", "大韓", "韓亞", "越捷", "吉祥", "國航", "東航", "南航", "土航", "華信", "立榮"];
 
 function airlineMatches(plan: Pick<TripPlan, "airline">, path: string) {
   const text = path.normalize("NFKC");
@@ -163,21 +169,29 @@ export function conflictsWithPdfSource(trip: Pick<Trip, "days" | "region" | "bad
   const destination = tripDestinationGroup(trip);
   const hasKnownAirline = (text: string) => airlineWords.some((word) => text.includes(word)) ||
     (text.toUpperCase().match(/\b[A-Z0-9]{2}\b/g) ?? []).some((code) => feedAirlineAliases(code).length > 0);
+  // 資料夾的天數常是整組的（「亞航五天」底下放了「6D4N」的檔）：檔名有寫天數就只看檔名。
+  const nameDays = parseDayCount(file.name) ?? (Number(/(\d{1,2})D\d{0,2}N/i.exec(file.name.normalize("NFKC"))?.[1]) || null);
   for (const text of [file.path, file.name]) {
     const sourceDestination = destinationGroup(text);
     if (destination !== otherDestinationGroup && sourceDestination !== otherDestinationGroup && destination !== sourceDestination) return true;
     const sourceCity = city(text);
-    const days = parseDayCount(text);
+    const days = text === file.name ? nameDays : nameDays ? null : parseDayCount(text);
     if ((sourceCity && siteCity && sourceCity !== siteCity) || (siteDays && days && siteDays !== days)) return true;
     if (hasKnownAirline(plan.airline) && hasKnownAirline(text) && !airlineMatches(plan, text)) return true;
   }
   return false;
 }
 
-export function fingerprintMatch(hash: string, size: number, files: DriveFile[], specifiedId?: string): { file?: DriveFile; candidates: string[]; incomplete: boolean } {
+/**
+ * 在 Drive 清單裡找跟官網 PDF 逐位元相同的檔。
+ * 讀不到內容的檔只有在「大小相同」或「檔名是候選」時才讓結果不算數：
+ * 大小不明又跟這份無關的壞檔，不該讓每個方案都卡住。
+ */
+export function fingerprintMatch(hash: string, size: number, files: DriveFile[], specifiedId?: string, related: Iterable<string> = []): { file?: DriveFile; candidates: string[]; incomplete: boolean } {
+  const near = new Set(related);
   const possible = files.filter((file) => (!specifiedId || file.id === specifiedId) && (!file.size || file.size === size));
   const exact = possible.filter((file) => hash && file.sha256 === hash);
-  const incomplete = !hash || possible.some((file) => !file.sha256);
+  const incomplete = !hash || possible.some((file) => !file.sha256 && (file.size === size || near.has(file.id) || file.id === specifiedId));
   return { candidates: exact.map((file) => file.id), incomplete, file: !incomplete && exact.length === 1 ? exact[0] : undefined };
 }
 

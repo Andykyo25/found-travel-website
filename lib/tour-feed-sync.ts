@@ -3,7 +3,9 @@ import { getSiteContentWithMeta } from "./site-content";
 import { parseFeedFile } from "./tour-feed-parse";
 import { buildFeedProducts, matchTrips } from "./tour-feed-match";
 import { snapshotProduct, type FeedSnapshot } from "./tour-feed-overlay";
-import { saveTourFeedSnapshot } from "./tour-feed-store";
+import { readTourFeedLinksFresh, saveTourFeedSnapshot } from "./tour-feed-store";
+import { readDriveFiles, readDrivePdfStateFresh } from "./drive-pdf-store";
+import { promoteSafeMatches } from "./tour-feed-review";
 import { taipeiTodayTime } from "./trip-values";
 
 /**
@@ -115,6 +117,16 @@ async function runSync(): Promise<FeedSnapshot> {
     products: products.map(snapshotProduct),
     matches: matchTrips(content.trips, products),
   };
+  // 名稱與地區不夠確定的，用行程 PDF 在 Drive 的位置再確認一次（規則見 lib/tour-feed-review.ts）。
+  // PDF 同步的紀錄讀不到就照原本的配對，不影響團期同步。
+  try {
+    const [links, { state }, drive] = await Promise.all([readTourFeedLinksFresh(), readDrivePdfStateFresh(), readDriveFiles()]);
+    if (state && drive) {
+      snapshot.matches = promoteSafeMatches({ trips: content.trips, snapshot, links, pdf: { state, files: drive.files }, todayTime: taipeiTodayTime(now) });
+    }
+  } catch (error) {
+    console.error("Unable to confirm tour feed matches with Drive PDFs", error);
+  }
   await saveTourFeedSnapshot(snapshot);
   return snapshot;
 }
