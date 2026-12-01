@@ -64,6 +64,29 @@ test("uploaded PDFs become the versions' document links and the file paths are n
   assert.deepEqual(tripDraftProblems(ready), []);
 });
 
+test("source-aware imports retain their exact product and PDF version across normalization", async () => {
+  const { normalizeSiteContent, defaultSiteContent } = await import("../lib/site-content.ts");
+  const { resolveFeedLinks } = await import("../lib/tour-feed-overlay.ts");
+  const key = "日本｜北海道｜滑雪｜6";
+  const input = trip("a", [plan("p", "a.pdf", { driveFileId: "drive000001" })], { feedProductKey: key });
+  assert.ok(parseImportList(list([input])).list);
+  assert.ok(parseImportList(list([{ ...input, days: "5日" }])).error);
+  assert.ok(parseImportList(list([trip("a", [plan("p", "a.pdf", { driveFileId: "bad" })])])).error);
+  const ready = tripWithDocuments(input, new Map([[documentKey("a", "p"), "/api/trip-pdf?key=trip-pdfs/1.pdf"]]));
+  ready.plans[0].driveSourceUrl = ready.plans[0].documentUrl;
+  const normalized = normalizeSiteContent({ ...defaultSiteContent, trips: [ready] }).trips[0];
+  assert.equal(normalized.plans[0].driveFileId, "drive000001");
+  assert.equal(normalized.feedProductKey, key);
+  ready.plans[0].documentUrl = "/api/trip-pdf?key=trip-pdfs/2.pdf";
+  assert.equal(normalizeSiteContent({ ...defaultSiteContent, trips: [ready] }).trips[0].plans[0].driveFileId, undefined);
+  const snapshot = { products: [{ key, days: 6, region: "北海道" }], matches: [{ tripId: "other", status: "auto", candidates: [{ key }] }] };
+  assert.deepEqual([...resolveFeedLinks(snapshot, {}, [ready])], [["a", key]]);
+  assert.deepEqual([...resolveFeedLinks(snapshot, { a: "none" }, [ready])], [["other", key]]);
+  assert.deepEqual([...resolveFeedLinks(snapshot, { staff: key }, [ready])], [["staff", key]]);
+  assert.deepEqual([...resolveFeedLinks(snapshot, {}, [ready, { ...ready, id: "b" }])], []);
+  assert.deepEqual([...resolveFeedLinks({ products: [], matches: [] }, {}, [ready])], []);
+});
+
 test("merging appends new trips after the existing ones and never duplicates a trip", () => {
   const existing = [trip("live", [plan("p0", "")], { slug: "hokkaido-6d", previousSlugs: ["old-slug"] })];
   const incoming = [

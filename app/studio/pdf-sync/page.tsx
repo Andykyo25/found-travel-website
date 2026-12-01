@@ -72,6 +72,10 @@ export default async function StudioPdfSyncPage() {
               </p>
             </div>
           </div>
+          {state?.fingerprintImpact && <p>
+            上次同步，同一批既有方案的「需要決定」從 {state.fingerprintImpact.reviewedBefore} 筆變為 {state.fingerprintImpact.reviewedAfter} 筆。
+            其中 {state.fingerprintImpact.clearedByHash} 筆因內容指紋解除待審，另有 {state.fingerprintImpact.formerlyMissing} 筆原本找不到來源、這次已對上。
+          </p>}
           <DrivePdfPanel
             configured={isTourFeedConfigured()}
             running={isDrivePdfSyncRunning()}

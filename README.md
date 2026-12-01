@@ -180,6 +180,14 @@ LINE 使用固定 retry key，Webhook 帶有 `Idempotency-Key`，接收端需依
 
 啟用方式：在 Railway Variables 填 `TOUR_FEED_EMAIL`、`TOUR_FEED_PASSWORD`、`TOUR_FEED_API_KEY`、`TOUR_FEED_API_URL` 四個變數（說明見 `.env.example`）。帳號請用專門給網站的那一組。四個沒填齊就不會同步，網站照常運作。
 
+### 匯入來源與 PDF 指紋
+
+`匯入清單.json` 可在每個行程填 `feedProductKey`（團期同步頁使用的完整「檔名｜地區｜名稱｜天數」），在每個方案填 `driveFileId`（Drive 檔案編號）。批次匯入頁也能在上傳前補選來源。既有格式仍可匯入。來源隨行程一起儲存，手動指定及停用設定優先。找不到已指定的來源時，保留待確認。
+
+首次自動綁定 PDF 時會比對 SHA-256。指定 Drive ID 的方案比對該檔案；其他方案在當次 Drive 清單內找唯一的相同內容。檔名只用來提供人工候選。相同內容有多個可能來源、無法排除讀取失敗的檔案，或已知路線與版本衝突時，系統會保留原 PDF。後台更換方案原檔後，舊匯入綁定失效。
+
+在具備 Bucket 唯讀連線的環境執行 `npm run sync:preview-pdf` 可預估指紋對前次同步案件的影響。有業務系統連線時使用即時 Drive 清單，否則使用前次清單並回報其時間。正式同步後，PDF 同步頁顯示可比較方案的待審前後筆數，另列原本沒有對應、本次找回的筆數。
+
 ## 最新消息
 
 消息內容寫在 `lib/news.ts` 的 `newsArticles`，不經過後台。新增一則時加一筆資料即可，

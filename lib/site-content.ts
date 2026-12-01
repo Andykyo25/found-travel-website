@@ -5,7 +5,8 @@ import { applyAutoPrices, stampTripUpdates } from "@/lib/trip-summary";
 import { removeExpiredFromContent } from "@/lib/departure-tools";
 import { applyTourFeed } from "@/lib/tour-feed-overlay";
 import { getTourFeedState } from "@/lib/tour-feed-store";
-import { applyDrivePdfs } from "@/lib/drive-pdf";
+import { applyDrivePdfs, isDriveFileId } from "@/lib/drive-pdf";
+import { isFeedProductKey } from "./tour-feed-match";
 import { getDrivePdfState } from "@/lib/drive-pdf-store";
 import { isPublicEmail, isPublicTelephone } from "@/lib/trip-validation";
 import { cache } from "react";
@@ -47,6 +48,8 @@ export type TripPlan = {
   price: string;
   documentType: TripDocumentType;
   documentUrl: string;
+  driveFileId?: string;
+  driveSourceUrl?: string;
   documentName: string;
   departureMode: TripPlanDepartureMode;
   departureIds: string[];
@@ -64,6 +67,7 @@ export type TripFaq = { id: string; question: string; answer: string };
 
 export type Trip = {
   id: string;
+  feedProductKey?: string;
   /** 網址代稱（小寫英文、數字、-）。沒填時依行程名稱自動產生；仍對照不到才用行程 ID。 */
   slug?: string;
   /** 業務手動改過代稱：之後改行程名稱不會再自動更新代稱。 */
@@ -474,6 +478,8 @@ export function normalizeSiteContent(value: unknown): SiteContent {
           price: safeOptionalString(plan.price, 60),
           documentType,
           documentUrl: safeDocumentUrl(plan.documentUrl, documentType),
+          ...(documentType === "pdf" && isDriveFileId(plan.driveFileId) && plan.documentUrl && plan.driveSourceUrl === plan.documentUrl
+            ? { driveFileId: plan.driveFileId, driveSourceUrl: plan.documentUrl } : {}),
           documentName: safeString(plan.documentName, "查看完整行程", 120),
           departureMode,
           departureIds: departureMode === "selected" ? departureIds : [],
@@ -515,6 +521,7 @@ export function normalizeSiteContent(value: unknown): SiteContent {
       {
         id,
         // 新欄位只在有內容時寫入，舊行程的資料形狀維持不變。
+        ...(isFeedProductKey(source.feedProductKey) ? { feedProductKey: source.feedProductKey } : {}),
         ...(slug ? { slug } : {}),
         ...(slugManual ? { slugManual } : {}),
         ...(previousSlugs.length ? { previousSlugs } : {}),
@@ -766,7 +773,20 @@ async function forVisitors(content: SiteContent): Promise<SiteContent> {
   const today = taipeiTodayTime();
   const [feed, pdfs] = await Promise.all([getTourFeedState(), getDrivePdfState()]);
   const withPdfs = applyDrivePdfs(content, pdfs.state, pdfs.links);
-  return applyAutoPrices(applyTourFeed(withPdfs, feed.snapshot, feed.links, today), today);
+  const shown = applyAutoPrices(applyTourFeed(withPdfs, feed.snapshot, feed.links, today), today);
+  return { ...shown, trips: shown.trips.map((trip) => {
+    if (!trip.feedProductKey && !trip.plans.some((plan) => plan.driveFileId)) return trip;
+    const publicTrip = { ...trip };
+    delete publicTrip.feedProductKey;
+    publicTrip.plans = trip.plans.map((plan) => {
+      if (!plan.driveFileId) return plan;
+      const publicPlan = { ...plan };
+      delete publicPlan.driveFileId;
+      delete publicPlan.driveSourceUrl;
+      return publicPlan;
+    });
+    return publicTrip;
+  }) };
 }
 
 export async function getSiteContent(): Promise<SiteContent> {

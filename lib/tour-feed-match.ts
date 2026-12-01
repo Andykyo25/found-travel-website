@@ -34,6 +34,10 @@ export type SiteTripForMatch = {
   departures: { date: string; price: string }[];
 };
 
+export function isFeedProductKey(value: unknown): value is string {
+  return typeof value === "string" && value.length <= 200 && /^[^｜\r\n]+｜[^｜\r\n]+｜[^｜\r\n]+｜[1-9]\d?$/.test(value);
+}
+
 export type TripMatch = {
   tripId: string;
   /** auto：可直接套用；review：有候選但需要人確認；none：動態檔裡目前沒有像的。 */

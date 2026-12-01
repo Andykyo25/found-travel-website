@@ -5,6 +5,8 @@
  */
 import type { SiteContent, Trip, TripDeparture, TripPlan } from "./site-content";
 import type { TourFeedStatus } from "./tour-feed-parse";
+import { parseDayCount } from "./tour-feed-parse";
+import { destinationGroup, otherDestinationGroup } from "./destination-groups";
 import { feedAirlineAliases, feedAirlineName, type FeedProduct, type TripMatch } from "./tour-feed-match";
 
 export type FeedSnapshotDeparture = {
@@ -58,11 +60,29 @@ export function snapshotProduct(product: FeedProduct): FeedSnapshotProduct {
 }
 
 /** 每個行程實際套用哪個商品：人工指定優先，其次是有把握的自動配對。 */
-export function resolveFeedLinks(snapshot: FeedSnapshot, links: FeedLinks): Map<string, string> {
+export function resolveFeedLinks(snapshot: FeedSnapshot, links: FeedLinks, trips: Pick<Trip, "id" | "days" | "region" | "feedProductKey">[] = []): Map<string, string> {
   const known = new Set(snapshot.products.map((product) => product.key));
   const resolved = new Map<string, string>();
+  const imported = trips.filter((trip) => trip.feedProductKey && !(trip.id in links));
+  const importedIds = new Set(imported.map((trip) => trip.id));
+  const reserved = new Set(Object.values(links));
+  const importCounts = new Map<string, number>();
+  for (const trip of imported) {
+    const key = trip.feedProductKey!;
+    importCounts.set(key, (importCounts.get(key) ?? 0) + 1);
+  }
   for (const match of snapshot.matches) {
-    if (match.status === "auto" && !(match.tripId in links)) resolved.set(match.tripId, match.candidates[0].key);
+    const key = match.candidates[0]?.key;
+    if (match.status === "auto" && key && !(match.tripId in links) && !importedIds.has(match.tripId) && !reserved.has(key) && !importCounts.has(key)) resolved.set(match.tripId, key);
+  }
+  const products = new Map(snapshot.products.map((product) => [product.key, product]));
+  for (const trip of imported) {
+    const key = trip.feedProductKey!;
+    const product = products.get(key);
+    if (!product || product.days !== parseDayCount(trip.days) || reserved.has(key) || importCounts.get(key) !== 1) continue;
+    const destination = destinationGroup(trip.region);
+    const source = destinationGroup(product.region);
+    if (destination === source || destination === otherDestinationGroup || source === otherDestinationGroup) resolved.set(trip.id, key);
   }
   for (const [tripId, key] of Object.entries(links)) {
     if (key !== "none" && known.has(key)) resolved.set(tripId, key);
@@ -116,7 +136,7 @@ function assignPlans(plans: TripPlan[], departures: OverlayDeparture[]): TripPla
 
 export function applyTourFeed(content: SiteContent, snapshot: FeedSnapshot | null, links: FeedLinks, todayTime: number, now = Date.now()): SiteContent {
   if (!snapshot || isFeedStale(snapshot, now)) return content;
-  const resolved = resolveFeedLinks(snapshot, links);
+  const resolved = resolveFeedLinks(snapshot, links, content.trips);
   if (resolved.size === 0) return content;
   const products = new Map(snapshot.products.map((product) => [product.key, product]));
   return {

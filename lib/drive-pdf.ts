@@ -12,6 +12,8 @@
  */
 import type { SiteContent, Trip, TripPlan } from "./site-content";
 import { feedAirlineAliases } from "./tour-feed-match";
+import { parseDayCount } from "./tour-feed-parse";
+import { destinationGroup, otherDestinationGroup, tripDestinationGroup } from "./destination-groups";
 
 export type DriveFile = {
   /** Drive 檔案編號。 */
@@ -21,6 +23,8 @@ export type DriveFile = {
   path: string;
   /** Drive 上最後修改的時間（ISO）。 */
   modified: string;
+  size?: number;
+  sha256?: string;
 };
 
 /** 業務手動指定：方案（drivePlanKey）→ Drive 檔案編號；"none" 代表這個方案的 PDF 不要跟 Drive 連動。 */
@@ -55,6 +59,7 @@ export type DrivePlanState = {
   driveName: string;
   drivePath: string;
   linkedBy: "auto" | "manual" | "";
+  verifiedBy?: "sha256" | "import";
   /** 官網目前顯示的版本對應到 Drive 的哪一次修改（ISO）；"" 代表還沒對上版本。 */
   driveVersion: string;
   /** 從 Drive 下載換上去的 PDF；"" 代表官網內容裡原本的 PDF 就是最新的。 */
@@ -71,6 +76,7 @@ export type DrivePdfState = {
   /** 最近一次同步失敗的原因與時間；成功時沒有這兩個欄位。 */
   error?: string;
   errorAt?: string;
+  fingerprintImpact?: { reviewedBefore: number; reviewedAfter: number; clearedByHash: number; formerlyMissing: number };
   plans: Record<string, DrivePlanState>;
 };
 
@@ -144,8 +150,35 @@ const airlineWords = ["亞航", "酷航", "星宇", "華航", "長榮", "虎航"
 function airlineMatches(plan: Pick<TripPlan, "airline">, path: string) {
   const text = path.normalize("NFKC");
   const codes = text.match(/\b[A-Z0-9]{2}\b/g) ?? [];
-  if (codes.some((code) => feedAirlineAliases(code).some((alias) => plan.airline.includes(alias)))) return true;
+  const planCodes: string[] = plan.airline.toUpperCase().match(/\b[A-Z0-9]{2}\b/g) ?? [];
+  if (codes.some((code) => planCodes.includes(code) || feedAirlineAliases(code).some((alias) => plan.airline.includes(alias)))) return true;
   return airlineWords.some((word) => text.includes(word) && plan.airline.includes(word));
+}
+
+/** 內容相同也可能放在錯的版本資料夾。明示的出發地、航空或天數有衝突就保留人工確認。 */
+export function conflictsWithPdfSource(trip: Pick<Trip, "days" | "region" | "badge">, plan: Pick<TripPlan, "airline" | "title" | "departureAirport">, file: DriveFile) {
+  const city = (text: string) => pathCity(text) || (/台北|臺北|桃園|松山|北出|TPE|TSA/i.test(text) ? "北" : /KHH/i.test(text) ? "高" : /RMQ/i.test(text) ? "中" : "");
+  const siteCity = city([plan.departureAirport, plan.title, plan.airline].join(" "));
+  const siteDays = parseDayCount(trip.days);
+  const destination = tripDestinationGroup(trip);
+  const hasKnownAirline = (text: string) => airlineWords.some((word) => text.includes(word)) ||
+    (text.toUpperCase().match(/\b[A-Z0-9]{2}\b/g) ?? []).some((code) => feedAirlineAliases(code).length > 0);
+  for (const text of [file.path, file.name]) {
+    const sourceDestination = destinationGroup(text);
+    if (destination !== otherDestinationGroup && sourceDestination !== otherDestinationGroup && destination !== sourceDestination) return true;
+    const sourceCity = city(text);
+    const days = parseDayCount(text);
+    if ((sourceCity && siteCity && sourceCity !== siteCity) || (siteDays && days && siteDays !== days)) return true;
+    if (hasKnownAirline(plan.airline) && hasKnownAirline(text) && !airlineMatches(plan, text)) return true;
+  }
+  return false;
+}
+
+export function fingerprintMatch(hash: string, size: number, files: DriveFile[], specifiedId?: string): { file?: DriveFile; candidates: string[]; incomplete: boolean } {
+  const possible = files.filter((file) => (!specifiedId || file.id === specifiedId) && (!file.size || file.size === size));
+  const exact = possible.filter((file) => hash && file.sha256 === hash);
+  const incomplete = !hash || possible.some((file) => !file.sha256);
+  return { candidates: exact.map((file) => file.id), incomplete, file: !incomplete && exact.length === 1 ? exact[0] : undefined };
 }
 
 /** 方案名稱裡可以拿來認資料夾的字，例如「台北出發・早去晚回」的「早去晚回」。出發地與日期不算。 */
@@ -292,7 +325,8 @@ function overlayKey(trip: Trip, plan: TripPlan, state: DrivePdfState, links: Dri
   const key = drivePlanKey(trip.id, plan.id);
   const entry = state.plans[key];
   if (!entry?.pdfKey || entry.baseUrl !== plan.documentUrl) return "";
-  if (links[key] === "none") return "";
+  const source = links[key] ?? plan.driveFileId;
+  if (source && source !== entry.driveId) return "";
   return entry.pdfKey;
 }
 
@@ -320,7 +354,7 @@ export type DrivePlanStatus = "off" | "unchecked" | "replaced" | "current" | "ch
 
 export function drivePlanStatus(
   tripId: string,
-  plan: Pick<TripPlan, "id" | "documentUrl">,
+  plan: Pick<TripPlan, "id" | "documentUrl" | "driveFileId">,
   state: DrivePdfState | null,
   links: DrivePdfLinks,
 ): DrivePlanStatus {
@@ -329,6 +363,8 @@ export function drivePlanStatus(
   const entry = state?.plans[key];
   if (!entry) return "unchecked";
   if (entry.baseUrl !== plan.documentUrl) return "changed-on-site";
+  const source = links[key] ?? plan.driveFileId;
+  if (source && entry.driveId && entry.driveId !== source) return "unchecked";
   if (entry.problem) return entry.problem;
   return entry.pdfKey ? "replaced" : "current";
 }

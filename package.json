@@ -6,6 +6,7 @@
     "node": ">=24.0.0"
   },
   "scripts": {
+    "sync:preview-pdf": "node --env-file-if-exists=.env.local --import ./tests/register-hooks.mjs scripts/preview-drive-fingerprints.mjs",
     "dev": "next dev -p 3001",
     "build": "next build",
     "start": "next start",
