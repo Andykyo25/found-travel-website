@@ -127,7 +127,7 @@ export const newsArticles: NewsArticle[] = [
           {
             name: "3 到 5 天：近一點的地方",
             area: "日本・韓國",
-            offer: "不請假也能去",
+            offer: "3 天連假＋請 1–2 天，玩 4–5 天",
             text: "3 天連假加一兩天假，飛行時間短的沖繩、韓國、九州最剛好，週末出發不太累。",
             highlights: ["飛行 2 小時左右", "週末出發"],
             trips: ["okinawa-luxury-4d", "busan-gyeongju-daegu-5d", "kyushu-highlights-5d"],
@@ -136,9 +136,9 @@ export const newsArticles: NewsArticle[] = [
             name: "9 到 11 天：春節去遠一點",
             area: "歐洲・北歐",
             offer: "春節請 2 天",
-            text: "春節請 2 天就有 11 天，終於可以去歐洲。2 月正好是北歐看極光的季節，也可以去布拉格、希臘。",
+            text: "春節請 2 天就有 11 天，終於可以去歐洲。2 月正好是北歐看極光的季節，也可以去希臘，或排一趟歐洲城市。",
             highlights: ["極光", "歐洲城市", "長天數"],
-            trips: ["finland-aurora-10d", "czech-austria-prague-luxury-10d", "greece-highlights-7d"],
+            trips: ["finland-aurora-10d", "greece-highlights-7d"],
           },
           {
             name: "清明 9 天：日本賞櫻",
@@ -147,6 +147,14 @@ export const newsArticles: NewsArticle[] = [
             text: "清明前後是日本的櫻花季。請 3 天湊成 9 天，可以慢慢玩，不用一天趕好幾個景點。",
             highlights: ["賞櫻", "溫泉"],
             trips: ["nagoya-cherry-blossom-two-onsen-9d", "nagoya-cherry-blossom-two-onsen-5d"],
+          },
+          {
+            name: "勞動節 10 天：直飛布拉格",
+            area: "中歐",
+            offer: "請 5 天",
+            text: "勞動節請 5/3–5/7 五天，4/30–5/9 連休 10 天，剛好接上 10 天的奧捷團，直飛布拉格，不用轉機。",
+            highlights: ["直飛", "中歐城市"],
+            trips: ["czech-austria-prague-luxury-10d"],
           },
           {
             name: "10 月 17 天：一次去夠",
