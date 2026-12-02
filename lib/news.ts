@@ -71,6 +71,207 @@ export type NewsArticle = {
 
 export const newsArticles: NewsArticle[] = [
   {
+    // 事實皆於 2026/12/02 對照 gov.uk 原文查證；費用、名單有變動時更新 updatedAt 與 disclaimer 的日期。
+    slug: "uk-eta-2026",
+    title: "英國簽證要辦嗎？英國 ETA 漲到 £20：台灣護照申請方式、效期與轉機規定一次看",
+    shortTitle: "英國 ETA 申請",
+    category: "英國旅遊須知",
+    publishedAt: "2026-12-02",
+    author: "Yui",
+    summary:
+      "台灣護照去英國觀光不用辦簽證，但要先申請 ETA 電子旅行授權。今年兩個大改變：2/25 起全面嚴格執行，沒有 ETA 航空公司不讓你登機；4/8 起費用從 £16 調到 £20。怎麼申請、可以待多久、轉機要不要辦，這篇整理給你。",
+    image: "/news/uk-eta-2026.jpg",
+    imageAlt: "插畫：手機畫面顯示臉部掃描與核准勾勾，旁邊是一本護照和倫敦鐘塔，一架飛機沿著虛線飛過。",
+    blocks: [
+      {
+        kind: "facts",
+        id: "key-facts",
+        title: "先看重點",
+        items: [
+          {
+            label: "台灣護照要辦",
+            value: "ETA",
+            note: "去英國觀光、探親、短期商務免簽證，但出發前要先拿到 ETA。護照上要有身分證字號才適用。",
+          },
+          {
+            label: "申請費用",
+            value: "£20",
+            note: "2026/4/8 起的費用（之前是 £16）。送出後不論結果都不退費。",
+          },
+          {
+            label: "效期",
+            value: "2 年",
+            note: "或到護照到期為止，以先到者為準。效期內可以多次入境，每次最長停留 6 個月。",
+          },
+        ],
+      },
+      {
+        kind: "text",
+        id: "changes",
+        title: "這兩年改了什麼",
+        paragraphs: [
+          "2025/1/8 起：台灣護照入境英國開始需要 ETA（2024/11/27 開放申請），當時費用是 £10。",
+          "2025/4/9 起：費用調到 £16。",
+          "2026/2/25 起：全面嚴格執行。英國政府明講，沒有 ETA（或簽證等有效許可）的旅客，航空公司會拒絕讓你登機。",
+          "2026/4/8 起：費用再調到 £20，是目前的價格。",
+          "2026/4/9 起：同一張 ETA 也能用來去澤西島、根西島和曼島（英國皇家屬地），不用另外申請。",
+          "接下來呢？截至 2026/12/2，英國政府沒有公告新的調價或規定生效日。官方說費用會持續檢討，出發前還是以 gov.uk 為準。",
+        ],
+      },
+      {
+        kind: "methods",
+        id: "how-to",
+        title: "怎麼申請：App 或網站，選一種就好",
+        lede: "兩種管道都是英國政府的，費用一樣是 £20。準備好要帶去英國的那本護照、email 和信用卡（或 Apple Pay、Google Pay）就能開始。",
+        items: [
+          {
+            name: "UK ETA App",
+            audience: "手邊有智慧型手機的人",
+            steps: [
+              "下載官方「UK ETA」App",
+              "用手機鏡頭掃描護照，再拍一張自己的臉",
+              "回答幾個問題、線上付款 £20",
+              "等 email 通知，信裡會有 16 碼 ETA 編號",
+            ],
+            note: "同行的家人可以用同一支手機幫忙申請，但本人要在旁邊拍臉。",
+          },
+          {
+            name: "GOV.UK 網站",
+            audience: "不方便用 App，或要幫不在身邊的人申請",
+            steps: [
+              "從 gov.uk 的 ETA 頁面點進申請",
+              "上傳護照資料頁照片和本人臉部照片",
+              "回答問題、線上付款 £20",
+              "等 email 通知核准",
+            ],
+            link: { label: "GOV.UK：申請英國 ETA", href: "https://www.gov.uk/eta/apply" },
+          },
+        ],
+      },
+      {
+        kind: "facts",
+        id: "timing",
+        title: "多久會下來？",
+        items: [
+          {
+            label: "多數人",
+            value: "幾分鐘～1 天",
+            note: "官方說多數申請會自動審核，幾分鐘內就有結果；一般一天內會收到 email。",
+          },
+          {
+            label: "官方建議",
+            value: "預留 3 個工作天",
+            note: "少數案件要人工審核。一定要收到核准信才能出發，送出後還沒核准不能先上飛機。",
+          },
+          {
+            label: "被拒怎麼辦",
+            value: "改辦簽證",
+            note: "ETA 被拒不能上訴，要改申請英國訪客簽證，所以別拖到出發前幾天才申請。",
+          },
+        ],
+      },
+      {
+        kind: "names",
+        id: "no-eta",
+        title: "這些情況不用 ETA",
+        lede: "以下是英國政府列出、不需要申請 ETA 的主要情況：",
+        items: [
+          "英國或愛爾蘭公民（包含雙重國籍）",
+          "已經持有英國簽證的人",
+          "已經有英國居留、工作或讀書許可的人",
+          "在希斯洛或曼徹斯特機場轉機、全程留在管制區、不過英國海關的人",
+        ],
+        note: "反過來說，要在英國工作、讀書超過 6 個月或結婚登記，ETA 都不夠，要辦對應的簽證。",
+      },
+      {
+        kind: "tips",
+        id: "tips",
+        title: "出發前再提醒",
+        items: [
+          {
+            title: "每個人都要辦，包含嬰兒",
+            text: "一人一張 ETA，小朋友和嬰兒也要。跟團的朋友也一樣，出發前顧問會再跟你確認每位團員都拿到了。",
+          },
+          {
+            title: "轉機要看會不會過海關",
+            text: "在英國轉機如果要通過英國入境審查（出關），就要有 ETA；全程待在管制區內轉機目前不用，但這是英國的暫時措施。不確定就先問航空公司或我們。",
+          },
+          {
+            title: "換新護照要重辦",
+            text: "ETA 綁定申請時用的護照，入境要拿同一本。換了新護照就要重新申請一次。",
+          },
+          {
+            title: "只認 gov.uk",
+            text: "搜尋「英國 ETA」會出現很多代辦網站，收費可能比官方貴。英國政府提醒，透過其他網站申請也不會比較快。",
+          },
+          {
+            title: "ETA 不保證入境",
+            text: "ETA 是讓你可以出發，到了英國還是由邊境官員決定是否放行。台灣護照目前不在英國自動通關（eGates）的適用名單，入境走人工櫃檯，回程機票、住宿資料備好比較順。",
+          },
+        ],
+      },
+      {
+        kind: "routes",
+        id: "routes",
+        title: "想去英國，可以先看這團",
+        lede: "英格蘭到蘇格蘭一次走完，ETA 的事出發前我們會一起確認。點進去看每日行程與出發日。",
+        items: [
+          {
+            name: "英格蘭・蘇格蘭十日",
+            area: "曼徹斯特・愛丁堡",
+            offer: "英國單國深度",
+            text: "曼徹斯特進出，走約克古城、愛丁堡、湖區和利物浦，一次看英格蘭和蘇格蘭。",
+            highlights: ["愛丁堡", "約克", "湖區"],
+            trips: ["uk-manchester-edinburgh-value-10d"],
+          },
+        ],
+      },
+    ],
+    sources: [
+      { label: "GOV.UK：Get an electronic travel authorisation (ETA)", href: "https://www.gov.uk/eta" },
+      { label: "GOV.UK：Apply for an ETA（費用 £20、效期、審核時間）", href: "https://www.gov.uk/eta/apply" },
+      {
+        label: "GOV.UK：Check if you can get an ETA（台灣護照須載有身分證字號）",
+        href: "https://www.gov.uk/guidance/check-when-you-can-get-an-electronic-travel-authorisation-eta",
+      },
+      {
+        label: "GOV.UK：Immigration Rules Appendix ETA National List（台灣自 2025/1/8 起適用）",
+        href: "https://www.gov.uk/guidance/immigration-rules/immigration-rules-appendix-eta-national-list",
+      },
+      { label: "GOV.UK：When you do not need an ETA", href: "https://www.gov.uk/eta/when-not-need-eta" },
+      { label: "GOV.UK：What you can and cannot do with an ETA", href: "https://www.gov.uk/eta/what-you-can-cannot-do" },
+      { label: "GOV.UK：Layovers and transiting（轉機）", href: "https://www.gov.uk/uk-border-control/layovers-and-transiting" },
+      {
+        label: "GOV.UK 新聞：UK enforces digital permission to travel（2026/2/24）",
+        href: "https://www.gov.uk/government/news/uk-enforces-digital-permission-to-travel",
+      },
+      {
+        label: "GOV.UK：Home Office fees 9 April 2025（ETA £10 → £16）",
+        href: "https://www.gov.uk/government/publications/visa-regulations-revised-table/home-office-immigration-and-nationality-fees-9-april-2025",
+      },
+      {
+        label: "GOV.UK：Home Office fees 8 April 2026（ETA £16 → £20）",
+        href: "https://www.gov.uk/government/publications/visa-regulations-revised-table/home-office-immigration-and-nationality-fees-8-april-2026",
+      },
+      {
+        label: "legislation.gov.uk：The Immigration, Nationality and Passports (Fees) (Amendment) Regulations 2026",
+        href: "https://www.legislation.gov.uk/uksi/2026/311/made",
+      },
+      {
+        label: "Home Office：ETA factsheet（2026 年 4 月）",
+        href: "https://homeofficemedia.blog.gov.uk/electronic-travel-authorisation-eta-factsheet-april-2026/",
+      },
+      { label: "GOV.UK：At UK border control（eGates 適用國家）", href: "https://www.gov.uk/uk-border-control/at-border-control" },
+      { label: "外交部領事事務局：英國簽證及入境須知", href: "https://www.boca.gov.tw/sp-foof-countrycp-01-58-7c808-1.html" },
+    ],
+    disclaimer: "本文整理至 2026/12/02，依英國政府 gov.uk 公告查證。入境規定與費用以英國政府最新公告為準，出發前請再確認。",
+    closing: {
+      title: "ETA 的事我們幫你盯，你只要想好去哪玩。",
+      text: "想去英國、幾個人去、什麼時候出發，直接問顧問就好；跟團的朋友，出發前我們會再確認每位團員的 ETA。",
+    },
+    relatedTrips: ["uk-manchester-edinburgh-value-10d"],
+  },
+  {
     slug: "2027-long-weekends",
     title: "2027 連假出國攻略：9 個連假怎麼請假，春節請 2 天放 11 天",
     shortTitle: "2027 連假攻略",
@@ -1182,6 +1383,7 @@ export const newsTopicByCategory: Record<string, NewsTopicSlug> = {
   日本旅遊須知: "guides",
   韓國旅遊須知: "guides",
   北歐旅遊須知: "guides",
+  英國旅遊須知: "guides",
   旅遊規劃: "planning",
   限時優惠: "offers",
   "新航線・新行程": "offers",
