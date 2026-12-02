@@ -3,7 +3,7 @@ import { TourFeedPanel, type TourFeedRow } from "@/app/components/TourFeedPanel"
 import { getSiteContentWithMeta } from "@/lib/site-content";
 import { requireStudioUser } from "@/lib/studio-auth";
 import { isFeedStale, resolveFeedLinks } from "@/lib/tour-feed-overlay";
-import { getTourFeedState } from "@/lib/tour-feed-store";
+import { getTourFeedStateFresh } from "@/lib/tour-feed-store";
 import { isTourFeedConfigured } from "@/lib/tour-feed-sync";
 
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ export const metadata = { title: "團期同步", robots: { index: false, follow:
 
 export default async function StudioTourFeedPage() {
   const user = await requireStudioUser();
-  const [{ content }, { snapshot, links }] = await Promise.all([getSiteContentWithMeta(), getTourFeedState()]);
+  const [{ content }, { snapshot, links }] = await Promise.all([getSiteContentWithMeta(), getTourFeedStateFresh()]);
   const resolved = snapshot ? resolveFeedLinks(snapshot, links, content.trips) : new Map<string, string>();
   const matches = new Map(snapshot?.matches.map((match) => [match.tripId, match]) ?? []);
   const rows: TourFeedRow[] = content.trips.map((trip) => {

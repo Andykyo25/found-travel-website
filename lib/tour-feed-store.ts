@@ -52,6 +52,22 @@ export async function getTourFeedState(): Promise<FeedState> {
   }
 }
 
+/**
+ * 後台用：直接讀 Bucket，不用記憶體裡的舊資料。部署時新舊伺服器同時在跑、或同步在另一台伺服器跑，
+ * 記憶體最多會舊 5 分鐘，業務改完卻看到原本的值。讀到的結果也順便更新記憶體，前台跟著換新。
+ */
+export async function getTourFeedStateFresh(): Promise<FeedState> {
+  try {
+    const [snapshot, links] = await Promise.all([readTourFeedObject("snapshot"), readTourFeedObject("links")]);
+    state = { snapshot: asSnapshot(snapshot), links: asLinks(links) };
+    loadedAt = Date.now();
+    return state;
+  } catch (error) {
+    console.error("Unable to read tour feed from storage", error);
+    return getTourFeedState();
+  }
+}
+
 export async function saveTourFeedSnapshot(snapshot: FeedSnapshot) {
   await writeTourFeedObject("snapshot", snapshot);
   state = { snapshot, links: state?.links ?? asLinks(await readTourFeedObject("links")) };
