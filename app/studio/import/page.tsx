@@ -2,7 +2,7 @@ import { StudioHeader } from "@/app/components/StudioHeader";
 import { TripImport } from "@/app/components/TripImport";
 import { getSiteContentWithMeta } from "@/lib/site-content";
 import { requireStudioUser } from "@/lib/studio-auth";
-import { getTourFeedState } from "@/lib/tour-feed-store";
+import { getTourFeedStateFresh } from "@/lib/tour-feed-store";
 import { readDriveFiles } from "@/lib/drive-pdf-store";
 
 export const dynamic = "force-dynamic";
@@ -17,7 +17,7 @@ export const metadata = {
 
 export default async function StudioImportPage() {
   const user = await requireStudioUser();
-  const [{ content }, { snapshot }, drive] = await Promise.all([getSiteContentWithMeta(), getTourFeedState(), readDriveFiles().catch(() => null)]);
+  const [{ content }, { snapshot }, drive] = await Promise.all([getSiteContentWithMeta(), getTourFeedStateFresh(), readDriveFiles().catch(() => null)]);
 
   return (
     <main className="studio-shell">

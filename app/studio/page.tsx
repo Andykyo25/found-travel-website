@@ -3,7 +3,7 @@ import { getSiteContentWithMeta } from "@/lib/site-content";
 import { taipeiTodayTime } from "@/lib/trip-filters";
 import { removeExpiredFromContent } from "@/lib/departure-tools";
 import { applyTourFeed } from "@/lib/tour-feed-overlay";
-import { getTourFeedState } from "@/lib/tour-feed-store";
+import { getTourFeedStateFresh } from "@/lib/tour-feed-store";
 import { StudioHeader } from "../components/StudioHeader";
 import { TripsEditor } from "../components/TripsEditor";
 
@@ -24,7 +24,7 @@ export default async function StudioTripsPage({
   searchParams: Promise<{ trip?: string | string[] }>;
 }) {
   const user = await requireStudioUser();
-  const [{ content: stored, meta }, { trip }, feed] = await Promise.all([getSiteContentWithMeta(), searchParams, getTourFeedState()]);
+  const [{ content: stored, meta }, { trip }, feed] = await Promise.all([getSiteContentWithMeta(), searchParams, getTourFeedStateFresh()]);
   const todayTime = taipeiTodayTime();
   // 已過期的團期打開後台時就先拿掉；下次按儲存時一併寫回。
   const content = removeExpiredFromContent(stored, todayTime).content;
