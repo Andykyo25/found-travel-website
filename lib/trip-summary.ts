@@ -1,6 +1,7 @@
 // 後台行程列表與前台共用的行程摘要：起始價格、下一個團期、文件備妥狀態。
 // 只 import type，避免把伺服器端的儲存邏輯帶進 client component。
-import type { SiteContent, Trip } from "./site-content";
+import type { SiteContent, Trip, TripPlan } from "./site-content";
+import { departuresForPlan } from "./trip-plans";
 import { bookableDepartures, formatDepartureDate, priceValue, upcomingDepartures } from "./trip-values";
 
 /** 還沒出發、還能報名的團期裡最低的價格（額滿的團不算）；沒有可判讀的價格時回傳 null。 */
@@ -24,13 +25,24 @@ export function resolveTripPrice(trip: Pick<Trip, "departures" | "price" | "pric
   return lowest === null ? trip.price : formatStartPrice(lowest);
 }
 
+/**
+ * 自動模式的行程，每個方案的參考起價也跟著它適用的團期走：額滿或過期的團不算。
+ * 業務填的方案價格常是當初最便宜那團，那團額滿後就和團期表對不上。方案沒有可判讀的團期價格時保留原本填的。
+ */
+function autoPlanPrices(trip: Trip, todayTime: number): TripPlan[] {
+  return trip.plans.map((plan) => {
+    const lowest = lowestUpcomingPrice({ departures: departuresForPlan(trip.departures, plan) }, todayTime);
+    return lowest === null ? plan : { ...plan, price: formatStartPrice(lowest) };
+  });
+}
+
 /** 前台讀取內容時套用：自動模式的行程，起始價格永遠跟著目前的團期走（不會因為最低價團期過期而過時）。 */
 export function applyAutoPrices(content: SiteContent, todayTime: number): SiteContent {
   if (!content.trips.some((trip) => trip.priceMode === "auto")) return content;
   return {
     ...content,
     trips: content.trips.map((trip) =>
-      trip.priceMode === "auto" ? { ...trip, price: resolveTripPrice(trip, todayTime) } : trip,
+      trip.priceMode === "auto" ? { ...trip, price: resolveTripPrice(trip, todayTime), plans: autoPlanPrices(trip, todayTime) } : trip,
     ),
   };
 }

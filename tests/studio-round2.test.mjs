@@ -76,6 +76,33 @@ test("auto price on the public path rewrites only auto trips and never mutates t
   assert.equal(applyAutoPrices(manualOnly, today), manualOnly);
 });
 
+test("auto price also moves each plan card's reference price past full departures", () => {
+  // 挪威羅弗敦群島極光15天：方案填 NT$129,900，那是已額滿的 12 月團；還能報名的都是 139,900。
+  const departures = [
+    { id: "full-1", date: "2026/12/04", price: "129,900", note: "額滿" },
+    { id: "open-1", date: "2027/01/03", price: "139,900" },
+    { id: "open-2", date: "2027/02/14", price: "139,900", note: "即將額滿" },
+  ];
+  const lofoten = trip({
+    priceMode: "auto",
+    price: "NT$129,900起",
+    departures,
+    plans: [
+      plan({ id: "all", price: "NT$129,900起" }),
+      // 只適用額滿那團：全部額滿時沿用最便宜的額滿團（跟行程起價同一套規則）。
+      plan({ id: "only-full", price: "NT$129,900起", departureMode: "selected", departureIds: ["full-1"] }),
+      // 沒有適用的團期：保留業務填的。
+      plan({ id: "none", price: "價格洽詢", departureMode: "selected", departureIds: [] }),
+    ],
+  });
+  const shown = applyAutoPrices({ trips: [lofoten, trip({ id: "manual", plans: [plan({ price: "NT$1起" })] })] }, today);
+  assert.equal(shown.trips[0].price, "NT$139,900 起／人");
+  assert.deepEqual(shown.trips[0].plans.map((item) => item.price), ["NT$139,900 起／人", "NT$129,900 起／人", "價格洽詢"]);
+  // 手動模式的行程，方案價格不動。
+  assert.equal(shown.trips[1].plans[0].price, "NT$1起");
+  assert.equal(lofoten.plans[0].price, "NT$129,900起");
+});
+
 test("price mismatch warns only for a manual price that disagrees with the departures", () => {
   assert.equal(priceMismatch(trip(), today), 29900);
   assert.equal(priceMismatch(trip({ price: "NT$29,900 起" }), today), null);
