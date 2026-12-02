@@ -146,7 +146,7 @@ export async function getTripPdfItinerary(trip: Trip) {
   const source = tripPdfSource(trip, pdfKeyOf);
   if (!source) return null;
   const found = await lookupTripPdfText(source.pdfKey);
-  return "content" in found ? { content: found.content, planLabel: source.planLabel } : null;
+  return "content" in found ? { content: found.content, planLabel: source.planLabel, airline: source.airline } : null;
 }
 
 /** 後台用：某份 PDF 的整理結果與狀態。還沒整理過會在背景開始整理。 */

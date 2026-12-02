@@ -4,6 +4,7 @@ import { getSiteOrigin } from "@/lib/site-url";
 import { breadcrumbJsonLd, faqJsonLd, tripJsonLd } from "@/lib/structured-data";
 import { TripItinerary, TripNotes } from "@/app/components/TripDetails";
 import { resolveTripItinerary } from "@/lib/trip-itinerary";
+import { chinaTransitNotice, findChinaTransit } from "@/lib/china-transit";
 import { getTripPdfItinerary } from "@/lib/trip-pdf-content";
 import { JsonLd } from "@/app/components/JsonLd";
 import Link from "next/link";
@@ -71,7 +72,15 @@ export default async function TripPage({ params }: PageProps) {
   ];
   const related = relatedTrips(content.trips, trip);
   // 後台沒手動填每日行程時，用行程 PDF 自動擷取的內容。
-  const itinerary = resolveTripItinerary(trip, await getTripPdfItinerary(trip));
+  const pdfItinerary = await getTripPdfItinerary(trip);
+  const itinerary = resolveTripItinerary(trip, pdfItinerary);
+  // 每日行程寫了經大陸轉機：團費旁就提醒轉機地、過夜與台胞證，不讓客人付訂後才發現。
+  // 行程只寫「轉機點」時看航空：每日行程來自哪個版本的 PDF 就看那個版本，手動填的看全部版本。
+  const transitAirlines = itinerary.source === "pdf" && pdfItinerary ? [pdfItinerary.airline] : plans.map((plan) => plan.airline);
+  const transitFound = findChinaTransit(itinerary.days, transitAirlines);
+  const transit = transitFound ? chinaTransitNotice(transitFound) : null;
+  // 行程有好幾個版本時，提醒只代表擷取 PDF 的那一版。
+  const transitVersion = itinerary.source === "pdf" && itinerary.planLabel && plans.length > 1 ? `（「${itinerary.planLabel}」版本）` : "";
   // 一句就能引用的事實與問答（給旅客，也給 AI 搜尋）；業務自己寫的問答排在自動問答後面。
   const today = taipeiTodayTime();
   const facts = tripFacts(trip, content, today);
@@ -118,6 +127,15 @@ export default async function TripPage({ params }: PageProps) {
               <small>參考價格</small>
               <strong>{formatPrice(trip.price, true)}</strong>
             </div>
+            {transit ? (
+              <p className="trip-overview-transit">
+                <b>轉機須知</b>
+                {transitVersion}
+                {transit.route}
+                <br />
+                {transit.document}
+              </p>
+            ) : null}
             <p className="trip-overview-note">各團期航空、住宿與費用細節請參閱下方方案及完整行程。</p>
             <div className="trip-overview-actions">
               <Link
