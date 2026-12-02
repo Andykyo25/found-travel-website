@@ -539,6 +539,8 @@ html[data-intro="skip"] .fh-intro { display: none; }
 .trip-overview-price { display: grid; gap: 6px; margin-top: 30px; padding-top: 26px; border-top: 1px solid var(--f-line); }
 .trip-overview-price small { color: var(--f-ink-3); font-size: 13px; letter-spacing: 0.1em; }
 .trip-overview-price strong { font: 500 clamp(1.8rem, 1.3rem + 1.4vw, 2.6rem)/1.2 var(--f-serif); letter-spacing: 0; }
+.trip-overview-copy .trip-overview-transit { margin-top: 18px; padding: 14px 16px; border-left: 3px solid var(--f-clay); background: var(--f-sand); color: var(--f-ink); font-size: 14.5px; line-height: 1.85; }
+.trip-overview-transit b { display: block; margin-bottom: 2px; font-size: 13px; letter-spacing: 0.1em; }
 .trip-overview-copy .trip-overview-note { margin-top: 14px; color: var(--f-ink-3); font-size: 14.5px; line-height: 1.9; }
 .trip-overview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 32px; margin-top: 28px; }
 

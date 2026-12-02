@@ -32,7 +32,7 @@ export function tripPdfSource(
   for (const plan of plans) {
     const pdfKey = plan.documentType === "pdf" ? keyOf(plan.documentUrl) : null;
     if (pdfKey) {
-      return { pdfKey, planLabel: plans.length > 1 ? tripPlanLabel(plan) || plan.documentName : "" };
+      return { pdfKey, planLabel: plans.length > 1 ? tripPlanLabel(plan) || plan.documentName : "", airline: plan.airline };
     }
   }
   return null;

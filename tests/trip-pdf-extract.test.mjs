@@ -126,7 +126,7 @@ test("PDF text is stored next to its PDF and extracted on upload or on first vie
   );
   assert.match(route, /after\(\(\) => storeTripPdfText\(uploadedKey, bytes\)\)/);
   assert.match(content, /after\(\(\) => storeTripPdfText\(pdfKey\)\)/);
-  assert.match(tripPage, /resolveTripItinerary\(trip, await getTripPdfItinerary\(trip\)\)/);
+  assert.match(tripPage, /const pdfItinerary = await getTripPdfItinerary\(trip\);\s+const itinerary = resolveTripItinerary\(trip, pdfItinerary\)/);
   assert.match(tripPage, /tripJsonLd\(\{ \.\.\.trip, itinerary: itinerary\.days \}/);
 });
 
@@ -137,14 +137,14 @@ test("the studio previews the PDF that the trip page uses and can copy it into e
 
   assert.equal(tripPdfSource({ plans: [] }, tripPdfKeyFromDocumentUrl), null);
   assert.equal(tripPdfSource({ plans: [plan("a", "drive", "https://drive.google.com/x")] }, tripPdfKeyFromDocumentUrl), null);
-  assert.deepEqual(tripPdfSource({ plans: [plan("a", "pdf", url(1))] }, tripPdfKeyFromDocumentUrl), { pdfKey: key(1), planLabel: "" });
+  assert.deepEqual(tripPdfSource({ plans: [plan("a", "pdf", url(1))] }, tripPdfKeyFromDocumentUrl), { pdfKey: key(1), planLabel: "", airline: "" });
   // 好幾個版本：用第一個附 PDF 的版本，並標出版本名稱；還沒上傳的版本不算。
   assert.deepEqual(
     tripPdfSource(
       { plans: [plan("draft", "pdf", ""), plan("a", "drive", "https://drive.google.com/x"), plan("b", "pdf", url(2), { airline: "易斯達航空", title: "賞楓五日" })] },
       tripPdfKeyFromDocumentUrl,
     ),
-    { pdfKey: key(2), planLabel: "易斯達航空｜賞楓五日" },
+    { pdfKey: key(2), planLabel: "易斯達航空｜賞楓五日", airline: "易斯達航空" },
   );
 
   let next = 0;
