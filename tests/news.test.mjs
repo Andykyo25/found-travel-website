@@ -130,10 +130,16 @@ test("new travel articles keep their checked facts and link to trips on this sit
   for (const fact of ["2027/12/31", "抵達前 3 天", "₩10,000", "e-arrivalcard.go.kr", "bbsSn=332884"]) assert.ok(keta.includes(fact), fact);
   const holidays = JSON.stringify(findNewsArticle("2027-long-weekends", newsArticles, all));
   for (const fact of ["121 天", "9 個", "2/4（四）–2/10（三）", "2/4–2/14 連休 11 天", "10/9–10/25 連休 17 天", "以各公司規定為準"]) assert.ok(holidays.includes(fact), fact);
-  // 行程範例要和請假排法、團期對得上：布拉格 10 日只放在勞動節（4/30–5/9），不放春節。
+  // 行程範例要和請假排法、團期對得上：清明與勞動節的範例都須在建議的假期內回台。
   const holidayRoutes = findNewsArticle("2027-long-weekends", newsArticles, all).blocks.find((block) => block.kind === "routes").items;
   assert.ok(!holidays.includes("不請假也能去"));
-  assert.deepEqual(holidayRoutes.filter((route) => route.trips.includes("czech-austria-prague-luxury-10d")).map((route) => route.offer), ["請 5 天"]);
+  const qingming = holidayRoutes.find((route) => route.name.startsWith("清明"));
+  const laborDay = holidayRoutes.find((route) => route.name.startsWith("勞動節"));
+  assert.deepEqual(qingming.trips, ["tokyo-cherry-blossom-luxury-6d"]);
+  assert.match(qingming.text, /4\/6–4\/11/);
+  assert.deepEqual(laborDay.trips, ["sydney-gold-coast-highlights-8d"]);
+  assert.match(laborDay.text, /4\/30 出發、5\/7 抵達桃園/);
+  assert.ok(!holidays.includes("czech-austria-prague-luxury-10d"));
   const aurora = JSON.stringify(findNewsArticle("northern-lights-guide", newsArticles, all));
   for (const fact of ["約 50%", "午夜前後", "3 月到 4 月初", "無法保證"]) assert.ok(aurora.includes(fact), fact);
   // 排程中的兩篇在上線日前不會出現。
