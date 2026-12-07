@@ -10,8 +10,8 @@ import {
   writeTripPdfTextObject,
 } from "@/lib/railway-storage";
 import {
-  normalizePdfTripContent,
   parseTripPdfPages,
+  readStoredPdfTripContent,
   type PdfTextPage,
   type PdfTripContent,
   type TripPdfTextStatus,
@@ -102,7 +102,7 @@ async function readPreviewText(pdfKey: string) {
   const { readFile } = await import("node:fs/promises");
   const name = pdfKey.slice("trip-pdfs/".length, -".pdf".length);
   try {
-    return normalizePdfTripContent(JSON.parse(await readFile(`${process.cwd()}/work/trip-pdf-text/${name}.json`, "utf8")));
+    return readStoredPdfTripContent(JSON.parse(await readFile(`${process.cwd()}/work/trip-pdf-text/${name}.json`, "utf8")))?.content ?? null;
   } catch {
     return null;
   }
@@ -119,22 +119,24 @@ async function lookupTripPdfText(pdfKey: string): Promise<Lookup> {
   }
   if (!isRailwayStorageConfigured()) return { unavailable: true };
 
+  let stored: ReturnType<typeof readStoredPdfTripContent>;
   try {
-    const stored = normalizePdfTripContent(await readTripPdfTextObject(pdfKey));
-    if (stored) {
-      remember(pdfKey, stored);
-      return { content: stored };
-    }
+    stored = readStoredPdfTripContent(await readTripPdfTextObject(pdfKey));
   } catch (error) {
     console.error("Unable to read trip PDF text", pdfKey, error);
     return { unavailable: true };
   }
+  if (stored && !stored.stale) {
+    remember(pdfKey, stored.content);
+    return { content: stored.content };
+  }
 
-  // 還沒擷取過（或擷取規則改版）：回應送出後在背景補抓，下一位訪客就看得到。
+  // 還沒擷取過，或擷取規則改版：回應送出後在背景（重新）擷取，下一位訪客就看得到。
+  // 改版前的結果這段期間照樣顯示。
   if (!extracting.has(pdfKey) && !recentlyFailed(pdfKey)) {
     after(() => storeTripPdfText(pdfKey));
   }
-  return { missing: true };
+  return stored ? { content: stored.content } : { missing: true };
 }
 
 function recentlyFailed(pdfKey: string) {

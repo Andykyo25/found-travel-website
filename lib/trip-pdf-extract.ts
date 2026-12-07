@@ -14,7 +14,8 @@ export type PdfTripContent = {
   excludes: string[];
 };
 
-export const pdfTripContentVersion = 1;
+// 2：認得全形數字的「第６天」（之前會漏掉那一天，例如峴港行程只列到第 5 天）。
+export const pdfTripContentVersion = 2;
 
 /** 後台查詢某份 PDF 的整理結果。 */
 export type TripPdfTextStatus =
@@ -31,7 +32,7 @@ export type TripPdfTextStatus =
 const cjk = "\\u3400-\\u9fff";
 const spacedCjk = new RegExp(`(?:[${cjk}] ){2,}[${cjk}]`, "g");
 const spacedHotelChars = new RegExp(`(^|\\s)([${cjk}]) ([${cjk}])(?=\\s)`, "g");
-const dayMarker = /^第\s*(\d{1,2}|[一二三四五六七八九十]{1,3})\s*[天日]\s*(.*)$/;
+const dayMarker = /^第\s*(\d{1,2}|[０-９]{1,2}|[一二三四五六七八九十]{1,3})\s*[天日]\s*(.*)$/;
 const mealLine = /^(食(\s|$)|早餐\s*[:：]|早\s*[:：])/;
 const hotelLine = /^(宿(\s|$)|住宿\s*[:：])/;
 const blockStart = /^[【◎●★※•▲■◆☆]|^\d{1,2}[.、]/;
@@ -44,7 +45,9 @@ type Block = { id: number; page: number; x: number; top: number; bottom: number;
 type RawLine = { text: string; x: number; y: number; h: number };
 
 function chineseNumber(text: string) {
-  if (/^\d+$/.test(text)) return Number(text);
+  // 全形數字（「第６天」）先換成半形。
+  const digits = text.replace(/[０-９]/g, (char) => String.fromCharCode(char.charCodeAt(0) - 0xfee0));
+  if (/^\d+$/.test(digits)) return Number(digits);
   if (!text.includes("十")) return numerals[text] ?? 0;
   const [tens, ones] = text.split("十");
   return (tens ? (numerals[tens] ?? 0) : 1) * 10 + (ones ? (numerals[ones] ?? 0) : 0);
@@ -374,4 +377,16 @@ export function normalizePdfTripContent(value: unknown): PdfTripContent | null {
   const list = (items: unknown) =>
     Array.isArray(items) ? items.map((item) => limit(item, 400)).filter(Boolean).slice(0, 20) : [];
   return { version: pdfTripContentVersion, days, includes: list(source.includes), excludes: list(source.excludes) };
+}
+
+/**
+ * 讀 Bucket 裡存的結果，舊版規則的也收，但標記成過期：行程頁先顯示舊結果、背景用新規則重抓，
+ * 規則改版上線時不會有一段時間每日行程整個不見。
+ */
+export function readStoredPdfTripContent(value: unknown): { content: PdfTripContent; stale: boolean } | null {
+  if (!value || typeof value !== "object") return null;
+  const version = (value as { version?: unknown }).version;
+  if (typeof version !== "number" || !Number.isInteger(version) || version < 1 || version > pdfTripContentVersion) return null;
+  const content = normalizePdfTripContent({ ...value, version: pdfTripContentVersion });
+  return content ? { content, stale: version !== pdfTripContentVersion } : null;
 }

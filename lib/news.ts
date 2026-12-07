@@ -449,7 +449,7 @@ export const newsArticles: NewsArticle[] = [
         kind: "routes",
         id: "routes",
         title: "這一季的極光團",
-        lede: "下面是本站目前有出發日的極光行程，點進去看每日行程、住幾晚極光區與出發日。",
+        lede: "下面是本站的極光行程，點進去看每日行程、住幾晚極光區。已公布出發日的會列在行程頁，還沒列日期的，團期與價格可以直接問我們。",
         items: [
           {
             name: "芬蘭極光",

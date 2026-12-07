@@ -127,7 +127,7 @@ export const pdfEvidenceReason = "Drive 資料夾佐證";
 
 /** 動態檔會出現的航空代碼（判斷方案有沒有寫可辨識的航空）。 */
 export const feedAirlineCodes: string[] = ["AE", "B7", "BR", "CI", "IT", "JX", "VZ", "7C", "BX", "KE", "LJ", "OZ", "TW", "ZE", "JL", "MM", "NH", "AK", "D7", "FD",
-  "TR", "VJ", "VN", "CA", "CX", "MU", "TK", "EK", "SQ", "TG", "7G", "NX", "CZ", "HO", "HU", "FM", "SC", "MF", "3U", "ZH"];
+  "TR", "VJ", "VN", "CA", "CX", "MU", "TK", "EK", "SQ", "TG", "7G", "NX", "CZ", "HO", "HU", "FM", "SC", "MF", "3U", "ZH", "VU", "9G", "BI", "KQ"];
 
 const hasAirline = (plan: Pick<TripPlan, "airline">, code: string) => feedAirlineAliases(code).some((alias) => plan.airline.includes(alias)) ||
   (plan.airline.toUpperCase().match(/\b[A-Z0-9]{2}\b/g) ?? ([] as string[])).includes(code);
@@ -153,26 +153,29 @@ export function departuresForPlans<T extends Pick<FeedSnapshotDeparture, "date" 
 }
 
 /**
- * 行程有多個版本（不同航空、不同出發地）時，把團期分給相符的版本：
- * 先看出發地，同出發地有航空相符的版本就只給它。分不乾淨就全部版本共用。
+ * 把團期分給收它的版本（planAccepts：出發地、航空、航班版本、適用日期都要對得上）。
+ * 好幾個版本都收時，航空寫明相符的優先，再來是航班版本寫明相符的。
+ * 沒有版本收的團不連到任何版本（團期表顯示「方案請洽詢」）：不硬塞別家航空、別的出發地的 PDF 給旅客看，
+ * 例如越捷的團連到酷航版、虎航高雄的團連到越捷高雄版。沒分到團的版本顯示「團期請洽詢」。
  */
-function assignPlans(plans: TripPlan[], departures: OverlayDeparture[]): TripPlan[] {
-  const shared = plans.map((plan) => ({ ...plan, departureMode: "all" as const, departureIds: [] }));
-  if (plans.length < 2) return shared;
+export function assignPlans<T extends Pick<TripPlan, "id" | "airline" | "title" | "departureMode" | "departureIds">>(plans: T[], departures: OverlayDeparture[]): T[] {
   const ids = new Map<string, string[]>(plans.map((plan) => [plan.id, []]));
   for (const departure of departures) {
-    const sameCity = plans.filter((plan) => planCity(plan) === departure.from);
+    let targets = plans.filter((plan) => planAccepts(plan, departure));
     const aliases = feedAirlineAliases(departure.airline);
-    const sameAirline = sameCity.filter((plan) => aliases.some((alias) => plan.airline.includes(alias)));
-    let targets = sameAirline.length > 0 ? sameAirline : sameCity;
-    // 再看航班版本：有方案寫了「方案 n」而且對得上就只給它；對不上就維持原本的分法，不會讓團不見。
+    const sameAirline = targets.filter((plan) => aliases.some((alias) => plan.airline.includes(alias)));
+    if (sameAirline.length > 0) targets = sameAirline;
     const sameFlight = departure.flightNo ? targets.filter((plan) => planFlights(plan.title)?.has(departure.flightNo!)) : [];
     if (sameFlight.length > 0) targets = sameFlight;
-    if (targets.length === 0) return shared;
     for (const plan of targets) ids.get(plan.id)!.push(departure.id);
   }
-  if (plans.some((plan) => ids.get(plan.id)!.length === 0)) return shared;
-  return plans.map((plan) => ({ ...plan, departureMode: "selected" as const, departureIds: ids.get(plan.id)! }));
+  return plans.map((plan) => {
+    const mine = ids.get(plan.id)!;
+    // 每一團都適用的版本維持「適用所有團期」。
+    return mine.length === departures.length
+      ? { ...plan, departureMode: "all" as const, departureIds: [] }
+      : { ...plan, departureMode: "selected" as const, departureIds: mine };
+  });
 }
 
 export function applyTourFeed(content: SiteContent, snapshot: FeedSnapshot | null, links: FeedLinks, todayTime: number, now = Date.now()): SiteContent {

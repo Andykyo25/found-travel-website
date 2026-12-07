@@ -147,8 +147,65 @@ test("splits synced departures between airline-specific plans", async () => {
   const split = applyTourFeed({ trips: [{ ...base, plans: [plan("p1", "泰國亞洲航空（高雄出發）"), plan("p2", "酷航空")] }] }, snapshot, { t: "k" }, now.getTime(), now.getTime()).trips[0];
   assert.deepEqual(split.departures.map((item) => item.date), ["2027/02/01(亞航・高雄出發)", "2027/02/01(酷航)"]);
   assert.deepEqual(split.plans.map((item) => [item.departureMode, item.departureIds]), [["selected", ["feed-A"]], ["selected", ["feed-B"]]]);
-  const shared = applyTourFeed({ trips: [{ ...base, plans: [plan("p1", "酷航"), plan("p2", "星宇航空")] }] }, snapshot, { t: "k" }, now.getTime(), now.getTime()).trips[0];
-  assert.deepEqual(shared.plans.map((item) => item.departureMode), ["all", "all"]);
+  // 高雄出發的亞航團沒有相符的版本：不連到台北的酷航、星宇版，團期表顯示「方案請洽詢」。
+  const partial = applyTourFeed({ trips: [{ ...base, plans: [plan("p1", "酷航"), plan("p2", "星宇航空")] }] }, snapshot, { t: "k" }, now.getTime(), now.getTime()).trips[0];
+  assert.deepEqual(partial.plans.map((item) => [item.departureMode, item.departureIds]), [["selected", ["feed-B"]], ["selected", []]]);
+});
+
+test("departures never link to a version of another airline or departure city", async () => {
+  const { applyTourFeed } = await import("../lib/tour-feed-overlay.ts");
+  const { plansForDeparture } = await import("../lib/trip-plans.ts");
+  const departure = (code, airline, from = "", date = "2027/02/01") => ({ code, date, price: 25900, status: "open", airline, from });
+  const plan = (id, airline, title = "") => ({ id, airline, title, summary: "", price: "", documentType: "pdf", documentUrl: `/${id}.pdf`, documentName: "", departureMode: "all", departureIds: [] });
+  const run = (plans, departures) => {
+    const snapshot = { syncedAt: now.toISOString(), products: [{ key: "k", file: "f", region: "峴港", name: "精彩", days: 6, departures }], matches: [] };
+    const trip = { id: "t", title: "精彩峴港無購物六日", region: "峴港", days: "6日", price: "", departures: [], plans };
+    const result = applyTourFeed({ trips: [trip] }, snapshot, { t: "k" }, now.getTime(), now.getTime()).trips[0];
+    return Object.fromEntries(result.departures.map((item) => [item.id, plansForDeparture(result.plans, item.id).map((found) => found.id)]));
+  };
+
+  // 峴港：虎航高雄的團沒有虎航高雄版，不能連到越捷高雄版；越旅的團也不是越捷。
+  assert.deepEqual(
+    run(
+      [plan("it", "台灣虎航", "台北出發"), plan("vj-khh", "越捷航空", "高雄出發"), plan("vj-rmq", "越捷航空", "台中出發")],
+      [departure("DAD6IT1217A6", "IT"), departure("DAD6IT1217K6", "IT", "高"), departure("DAD7VJ0121L6", "VJ", "高"), departure("DAD7VU0212K6", "VU", "高"), departure("DAD7VJ0307S6", "VJ", "中"), departure("DAD7JX0219A6", "JX")],
+    ),
+    {
+      "feed-DAD6IT1217A6": ["it"],
+      "feed-DAD6IT1217K6": [],
+      "feed-DAD7VJ0121L6": ["vj-khh"],
+      "feed-DAD7VU0212K6": [],
+      "feed-DAD7VJ0307S6": ["vj-rmq"],
+      "feed-DAD7JX0219A6": [],
+    },
+  );
+
+  // 北海道：只有酷航版時，越捷、亞航的團不連到酷航版；寫「正班機」的版本不限航空。
+  assert.deepEqual(
+    run([plan("tr", "酷航空", "酷航行程方案")], [departure("SPK6VZ1208A6", "VZ"), departure("SPK6FD1211A6", "FD"), departure("SPK6TR1213A6", "TR")]),
+    { "feed-SPK6VZ1208A6": [], "feed-SPK6FD1211A6": [], "feed-SPK6TR1213A6": ["tr"] },
+  );
+  assert.deepEqual(run([plan("any", "正班機", "台北出發")], [departure("SPK6VZ1208A6", "VZ"), departure("SPK6TR1213A6", "TR")]), {
+    "feed-SPK6VZ1208A6": ["any"],
+    "feed-SPK6TR1213A6": ["any"],
+  });
+
+  // 寫了適用日期的版本只收範圍內的團；過年版不收平常日。
+  assert.deepEqual(
+    run(
+      [plan("base", "亞洲航空", "台北出發"), plan("cny", "亞洲航空", "台北出發・過年限定 2/6–2/8")],
+      [departure("BKI7AK0122X6", "AK", "", "2027/01/22"), departure("BKI7AK0207X6", "AK", "", "2027/02/07")],
+    ),
+    { "feed-BKI7AK0122X6": ["base"], "feed-BKI7AK0207X6": ["base", "cny"] },
+  );
+});
+
+test("names Vietravel, Sun PhuQuoc, Royal Brunei and Kenya Airways departures without changing match scoring", async () => {
+  const { feedAirlineName } = await import("../lib/tour-feed-match.ts");
+  assert.deepEqual(["VU", "9G", "BI", "KQ"].map(feedAirlineName), ["越旅", "太陽富國", "汶萊皇家", "肯亞航空"]);
+  const product = { key: "k", file: "f", region: "峴港", name: "精彩", marker: "", days: 6, departures: [{ code: "DAD7VU0212K6", date: "2027/02/12", price: 26900, status: "open", airline: "VU", from: "高" }] };
+  const trip = { id: "t", title: "精彩峴港無購物六日", region: "峴港", days: "6日", price: "", plans: [{ airline: "越旅航空", title: "高雄出發" }], departures: [] };
+  assert.ok(!matchTrips([trip], [product])[0].candidates[0].reasons.includes("航空"));
 });
 
 test("names mainland carriers on synced departures and gives each version its own airline", async () => {

@@ -4,7 +4,7 @@ import test from "node:test";
 import { tripPdfKeyFromDocumentUrl, tripPdfTextKey } from "../lib/storage-keys.ts";
 import { copyPdfContent, resolveTripItinerary } from "../lib/trip-itinerary.ts";
 import { tripPdfSource } from "../lib/trip-plans.ts";
-import { normalizePdfTripContent, parseTripPdfPages, pdfTripContentVersion } from "../lib/trip-pdf-extract.ts";
+import { normalizePdfTripContent, parseTripPdfPages, pdfTripContentVersion, readStoredPdfTripContent } from "../lib/trip-pdf-extract.ts";
 
 // 一行文字（pdf.js 的 text item）：x、y 是左下角座標，y 越大越上面。
 const line = (str, x, y) => ({ str, x, y, height: 12, hasEOL: true });
@@ -90,6 +90,35 @@ test("stored results are checked before use and re-extracted when the rules chan
   assert.equal(stored.days[0].description.length, 6000);
   assert.deepEqual(stored.includes, ["機票"]);
   assert.deepEqual(stored.excludes, []);
+
+  // 行程頁讀的版本：舊規則的結果先照樣顯示（標記過期，背景重抓），不會讓每日行程整個不見。
+  const day = { day: 1, title: "A", description: "", meals: "", hotel: "" };
+  const old = readStoredPdfTripContent({ version: pdfTripContentVersion - 1, days: [day], includes: [], excludes: [] });
+  assert.equal(old.stale, true);
+  assert.equal(old.content.version, pdfTripContentVersion);
+  assert.deepEqual(old.content.days, [day]);
+  assert.equal(readStoredPdfTripContent({ version: pdfTripContentVersion, days: [day] }).stale, false);
+  assert.equal(readStoredPdfTripContent({ version: pdfTripContentVersion + 1, days: [day] }), null);
+  assert.equal(readStoredPdfTripContent({ days: [day] }), null);
+});
+
+test("full-width day numbers (「第６天」) are read as days", () => {
+  // 峴港行程 PDF 前五天寫半形「第 5 天」，最後一天寫全形「第６天」；之前每日行程只列到第 5 天。
+  const content = parseTripPdfPages([
+    page(
+      line("第 5 天 【山茶半島】【APEC 公園】飯店", 36, 760),
+      line("食 早：飯店自助餐 午：越南河粉", 36, 740),
+      line("宿 Alan Sea Hotel Da Nang 或同級", 36, 720),
+      line("第６天 【韓市場】峴港機場 桃園國際機場", 36, 680),
+      line("帶著依依不捨的心情返回溫暖的家。", 36, 660),
+      line("食 早：飯店自助餐 午：海鮮自助餐 晚：XXX", 36, 640),
+      line("宿 溫暖的家", 36, 620),
+    ),
+  ]);
+  assert.deepEqual(content.days.map((day) => [day.day, day.title]), [
+    [5, "【山茶半島】【APEC 公園】飯店"],
+    [6, "【韓市場】峴港機場→桃園國際機場"],
+  ]);
 });
 
 test("manual itinerary wins; otherwise the PDF days are shown, but not a lone day", () => {
