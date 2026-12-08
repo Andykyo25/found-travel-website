@@ -9,7 +9,8 @@ import { TravelImage } from "@/app/components/TravelImage";
 import { tokyoNikkiUrl } from "@/app/components/SocialLinks";
 import { LineFloatingButton } from "@/app/components/LineFloatingButton";
 import { JsonLd } from "@/app/components/JsonLd";
-import { agencyId, consultantId, consultantJsonLd, travelAgencyJsonLd } from "@/lib/structured-data";
+import { agencyId, consultantId, consultantJsonLd, telephoneHref, travelAgencyJsonLd } from "@/lib/structured-data";
+import { complaintHotline, complaintHours } from "@/lib/consumer-protection";
 import { getSiteOrigin } from "@/lib/site-url";
 import { FilmDeck } from "./FilmDeck";
 import styles from "./page.module.css";
@@ -145,6 +146,7 @@ export default async function AboutPage() {
       <a href="#tabiyoi">01 <span>Tabiyoi</span></a>
       <a href="#yui-services">02 <span>Yui 的服務</span></a>
       <a href="#traveler-stories">03 <span>旅人好評</span></a>
+      <a href="#consumer-rights">04 <span>消費者權益</span></a>
     </nav>
 
     <section className={`${styles.section} ${styles.story}`} id="tabiyoi" aria-labelledby="story-title">
@@ -209,6 +211,26 @@ export default async function AboutPage() {
         <h3>{review.title}</h3><p>{review.summary}</p><span className={styles.summaryLabel}>旅客回饋摘要</span><ReviewCredit review={review} />
       </article>)}</div>
       <div className={styles.reviewNote}><p>以上為精選五星評論的編輯摘要，非逐字引言，亦非全部評論。<br />來源：Google Maps「找到了旅行社股份有限公司」西湖據點。</p><a className={styles.underlinedLink} href={googleMapsPlaceUrl} target="_blank" rel="noopener noreferrer">前往 Google Maps <span aria-hidden="true">↗</span></a></div>
+    </section>
+
+    {/* 消費者權益保護與隱私權政策：公司要求放在「關於我們」，完整內容在 /privacy。 */}
+    <section className={`${styles.section} ${styles.assurance}`} id="consumer-rights" aria-labelledby="assurance-title">
+      <div>
+        <p className={styles.eyebrow}>CONSUMER RIGHTS &amp; PRIVACY</p>
+        <h2 id="assurance-title">消費者權益保護<br />與隱私權政策</h2>
+      </div>
+      <div className={styles.assuranceBody}>
+        <p>{content.companyName}為綜合旅行社及旅行業品質保障協會會員：行程依法標示、出發前簽訂旅遊契約，並依內部客訴處理程序，由業務部門專人處理您的意見與申訴。您的個人資料只用於旅遊諮詢與服務，不會出售或出租。</p>
+        <div className={styles.assuranceHotline}>
+          <span>消費者申訴專線</span>
+          <a href={telephoneHref(complaintHotline)}>{complaintHotline}</a>
+          <small>{complaintHours}</small>
+        </div>
+        <div className={styles.assuranceLinks}>
+          <Link className={styles.underlinedLink} href="/privacy#consumer">申訴管道與客訴處理流程 <span aria-hidden="true">→</span></Link>
+          <Link className={styles.underlinedLink} href="/privacy#privacy">隱私權政策 <span aria-hidden="true">→</span></Link>
+        </div>
+      </div>
     </section>
 
     <section className={styles.contact} aria-labelledby="contact-title">

@@ -185,3 +185,32 @@ test("the finished travel site replaces all starter content", async () => {
     ),
   );
 });
+
+test("consumer rights and privacy policy are disclosed and linked from the site", async () => {
+  const [privacyPage, aboutPage, siteFooter, contactForm, sitemapRoute] = await Promise.all([
+    readFile(new URL("../app/privacy/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/about/page.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/SiteFooter.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/components/ContactForm.tsx", import.meta.url), "utf8"),
+    readFile(new URL("../app/sitemap.ts", import.meta.url), "utf8"),
+  ]);
+
+  // 公司 IPO 輔導要求：申訴管道與聯絡電話、客訴處理流程、隱私權政策都要公開揭露。
+  assert.match(privacyPage, /id="consumer"/);
+  assert.match(privacyPage, /id="complaint"/);
+  assert.match(privacyPage, /id="privacy"/);
+  assert.match(privacyPage, /complaintHotline/);
+  assert.match(privacyPage, /個人資料保護法/);
+  // 品保協會台北總會現行電話；02-2506-8185 是舊號碼。
+  assert.match(privacyPage, /tel:0225995088/);
+  assert.doesNotMatch(privacyPage, /2506-?8185/);
+  for (const id of ["scope", "purpose", "collect", "use", "marketing", "cookie", "security", "rights", "update"]) {
+    assert.match(privacyPage, new RegExp(`id: "${id}"`));
+  }
+  assert.match(aboutPage, /href="\/privacy#consumer"/);
+  assert.match(aboutPage, /href="\/privacy#privacy"/);
+  assert.match(siteFooter, /href="\/privacy"/);
+  assert.match(siteFooter, /complaintHotline/);
+  assert.match(contactForm, /href="\/privacy#privacy"/);
+  assert.match(sitemapRoute, /\/privacy/);
+});

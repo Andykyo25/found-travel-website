@@ -217,6 +217,7 @@ export function ContactForm({
         </button>
         <small>
           送出即表示同意我們以您留下的電話與您聯繫，資料僅用於本次旅遊諮詢。
+          詳見<Link href="/privacy#privacy">隱私權政策</Link>。
         </small>
       </div>
     </form>
