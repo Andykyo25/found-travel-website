@@ -3005,6 +3005,12 @@ img {
 .finder-ai-understanding { margin: 0; color: #3f4a37; font-size: 15px; }
 .finder-ai-reason { background: #fbf3e2; padding: 10px; border-radius: 2px; font-size: 13px; line-height: 1.7; }
 .finder-ai-loading { margin: 24px 0; padding: 14px 18px; background: #f0f1e9; border: 1px dashed #d3d8cb; color: #606951; font-size: 14px; }
+.finder-ai-loading p { margin: 0; }
+.finder-ai-loading p + p { margin-top: 6px; font-size: 13px; }
+.finder-ai-loading button { margin-left: 8px; padding: 4px 0; border: 0; background: none; color: #355d40; font: inherit; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* AI 推薦挑好後才列出全部行程，淡入讓旅客注意到下面多了東西。 */
+.finder-all { animation: finder-arrive .3s ease-out; }
+@media (prefers-reduced-motion: reduce) { .finder-all { animation: none; } }
 .finder-budget { max-width: 360px; margin: 26px 0; }
 .finder-note { color: #606951; font-size: 13px; line-height: 1.7; }
 .finder-question-footer { display: flex; justify-content: space-between; align-items: center; gap: 16px; margin-top: 28px; padding-top: 22px; border-top: 1px dashed #d2dac8; }

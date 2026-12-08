@@ -27,6 +27,8 @@ const serviceChoices = [
 const pageSize = 12;
 const firstPage = { dated: pageSize, open: pageSize };
 const commonAirports = ["桃園", "松山", "台中", "高雄"];
+// AI 推薦最多等多久，之後不管有沒有挑好都先列出全部行程。
+const aiListWaitMs = 15_000;
 
 function ChoiceCard({ candidate: c, departureId, selected, disabled, compact, aiReason, onSelect, onDate }: {
   candidate: TravelCandidate; departureId: string; selected: boolean; disabled: boolean; compact?: boolean; aiReason?: string;
@@ -85,6 +87,16 @@ export function TravelFinder({ trips, lineUrl, today }: { trips: Trip[]; lineUrl
   });
   // 有心願時 AI 沒挑到也要說一聲；沒寫心願時是依回答推薦，沒挑到就不顯示。
   const hasWish = finderWish(needs).length > 0;
+  // AI 還在挑的時候先不列全部行程，不然旅客往下滑就錯過推薦。等太久（API 逾時加重試可能超過半分鐘）
+  // 或旅客按「先看全部行程」就照常列出。
+  const aiLoadingKey = aiNow?.loading ? aiNow.forNeeds : "";
+  const [listShownFor, setListShownFor] = useState("");
+  const waitingForAi = Boolean(aiLoadingKey) && listShownFor !== aiLoadingKey;
+  useEffect(() => {
+    if (!aiLoadingKey) return;
+    const timer = setTimeout(() => setListShownFor(aiLoadingKey), aiListWaitMs);
+    return () => clearTimeout(timer);
+  }, [aiLoadingKey]);
   const aiResult = aiNow?.result && (hasWish || aiPicks.length > 0) ? aiNow.result : null;
   const summary = needsSummary(needs, selected, aiResult ? { understanding: aiResult.understanding, picks: aiPicks } : undefined);
   const relax = useMemo(() => dated.length + open.length ? [] : relaxOptions(trips, needs, today), [dated, open, trips, needs, today]);
@@ -189,7 +201,7 @@ export function TravelFinder({ trips, lineUrl, today }: { trips: Trip[]; lineUrl
       <div className="finder-recap"><span>{needs.destination || "目的地不限"}</span>{needs.companion && <span>{companionLabel(needs.companion)}</span>}{needs.styles.length > 0 && <span>{styleLabels(needs.styles).join("・")}</span>}<span>{monthsText}</span><span>{needs.budget ? `每人 ${Number(needs.budget).toLocaleString()} 元內` : "預算未定"}</span>{needs.airport && <span>{needs.airport}出發</span>}<button type="button" onClick={() => { goStep(0); navigate("needs"); }}>修改我的想法 ↺</button></div>
       <p>先看看符合的行程，收藏最多 3 個版本一起比較。團位、最終報價與同行者需求，再由 Yui 協助確認。</p>
       {!allCandidates.length && <div className="finder-empty"><span aria-hidden="true">🌱</span><h3>這幾個條件放在一起，目前沒有行程。</h3><p>{relax.length ? "放寬其中一項就找得到，也可以不改條件，直接把需求交給 Yui。" : "不用重新填寫，我們會把你的需求交給 Yui。"}</p>{relax.length > 0 && <div className="finder-relax" role="group" aria-label="放寬條件">{relax.map(o => <button key={o.label} type="button" className="button button-secondary" onClick={() => relaxNeeds(o.patch, o.count)}>{o.label}<small>{o.count} 個行程</small></button>)}</div>}</div>}
-      {aiNow?.loading && <p className="finder-ai-loading" role="status">✨ AI 正在依你的回答{hasWish ? "和心願" : ""}，從符合條件的行程裡挑選…</p>}
+      {aiNow?.loading && <div className="finder-ai-loading" role="status"><p>✨ AI 正在依你的回答{hasWish ? "和心願" : ""}，從符合條件的 {allCandidates.length} 個行程裡挑選…</p>{waitingForAi && <p>挑好之後，下面會接著列出全部行程。<button type="button" onClick={() => setListShownFor(aiLoadingKey)}>不等了，先看全部行程</button></p>}</div>}
       {aiResult && <section className="finder-ai" aria-labelledby="finder-ai-title">
         <p className="finder-kicker">AI 推薦</p>
         <h3 id="finder-ai-title">{aiPicks.length ? `依你的${hasWish ? "心願" : "回答"}，AI 先挑了這 ${aiPicks.length} 個` : "目前的行程裡，沒有特別貼近這些心願的"}</h3>
@@ -197,10 +209,12 @@ export function TravelFinder({ trips, lineUrl, today }: { trips: Trip[]; lineUrl
         {aiPicks.length > 0 ? <div className="finder-results">{aiPicks.map(({ candidate, reason }) => card(candidate, false, reason))}</div> : <p>下面是符合條件的全部行程；也可以直接把需求交給 Yui，她會幫你找找看。</p>}
         <p className="finder-note">由 AI 依網站上的行程資料挑選，僅供參考；團位、報價與行程細節以 Yui 確認為準。</p>
       </section>}
-      {aiResult && aiPicks.length > 0 && dated.length > 0 && <h3 className="finder-all-title">符合條件的全部行程</h3>}
-      {dated.length > 0 && <div className="finder-results">{dated.slice(0, shown.dated).map(c => card(c))}</div>}
-      {more("dated", dated.length)}
-      {open.length > 0 && <section className="finder-open"><h3>{dated.length ? "還有" : "有"} {open.length} 個行程，團期洽詢</h3><p>這些行程還沒公布出發日。喜歡的話一樣可以收藏，日期與報價由 Yui 確認。</p><div className="finder-results">{open.slice(0, shown.open).map(c => card(c))}</div>{more("open", open.length)}</section>}
+      {!waitingForAi && <div className="finder-all">
+        {aiResult && aiPicks.length > 0 && dated.length > 0 && <h3 className="finder-all-title">符合條件的全部行程</h3>}
+        {dated.length > 0 && <div className="finder-results">{dated.slice(0, shown.dated).map(c => card(c))}</div>}
+        {more("dated", dated.length)}
+        {open.length > 0 && <section className="finder-open"><h3>{dated.length ? "還有" : "有"} {open.length} 個行程，團期洽詢</h3><p>這些行程還沒公布出發日。喜歡的話一樣可以收藏，日期與報價由 Yui 確認。</p><div className="finder-results">{open.slice(0, shown.open).map(c => card(c))}</div>{more("open", open.length)}</section>}
+      </div>}
       {selected.length > 0 && <section className="finder-comparison"><p className="finder-kicker">MY TRAVEL SHORTLIST</p><h3>放在一起，看看更喜歡哪一個。</h3><p>已收藏 {selected.length} / 3。日期、航空、住宿和價格各自列在卡片上。不同價格基準不直接比高低。</p><div className="finder-shortlist">{selected.map(({ candidate }) => card(candidate, true))}</div></section>}
       <div className="finder-footer"><span>{selected.length ? `♡ 已收藏 ${selected.length} 個版本` : "還沒選到也沒關係，Yui 可以幫忙。"}</span><button type="button" className="button" onClick={() => navigate("contact")}>帶著想法，找 Yui 聊聊 →</button></div>
     </>}
