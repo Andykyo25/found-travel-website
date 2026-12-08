@@ -50,8 +50,8 @@ const services: Service[] = [
     english: "BESPOKE PRIVATE JOURNEYS",
     title: "高端私人訂製旅行",
     text: "不想跟著制式團體走？從私人小團、高品質住宿、特色餐飲到專屬交通與在地體驗，依照你的預算、喜好及旅行節奏，打造更有質感的專屬假期。",
-    href: "/find-trip",
-    action: "和 Yui 聊聊你的旅行想法",
+    href: "/themes/private-tour",
+    action: "看私人訂製怎麼安排",
     photos: [{ src: unsplash("1768397003906-42198d76b484"), alt: "以花鳥屏風裝飾的高雅飯店休息室" }],
   },
   {
@@ -59,8 +59,8 @@ const services: Service[] = [
     english: "GOLF & SKI EXPERIENCES",
     title: "高爾夫・滑雪主題假期",
     text: "各地高爾夫球場、滑雪場及合作教練資源，協助安排球場、飯店、交通、專業指導及同行者行程，讓興趣成為一趟完整的旅行體驗。",
-    href: "/contact",
-    action: "洽詢主題假期",
+    href: "/themes",
+    action: "看高爾夫、滑雪等主題旅遊",
     photos: [
       { src: unsplash("1758190153295-710199944b73"), alt: "林木環繞、修剪整齊的高爾夫球場草坪" },
       { src: unsplash("1708115106914-65655e8414da"), alt: "滑雪者在覆滿霧凇的山坡上滑過粉雪，遠方是海岸線" },
@@ -71,8 +71,8 @@ const services: Service[] = [
     english: "CORPORATE & INCENTIVE TRAVEL",
     title: "企業員工旅遊・獎勵旅遊",
     text: "從企業員旅、團隊獎勵旅行、商務參訪到特殊主題活動，協助整合預算、機票、住宿、交通與團體需求，讓活動規劃更有方向、執行更有效率。",
-    href: "/contact",
-    action: "洽詢團體規劃",
+    href: "/themes/corporate-travel",
+    action: "看企業旅遊怎麼規劃",
     photos: [{ src: unsplash("1506869640319-fe1a24fd76dc"), alt: "一群人站在山頂高舉雙手，背後是日出的金色天空" }],
   },
 ];

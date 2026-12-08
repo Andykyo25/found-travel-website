@@ -336,6 +336,7 @@ html:has(.site-header.is-home[data-scrolled="false"]) .line-fab { opacity: 0; tr
 .fh-footer-destinations a { display: inline-flex; align-items: center; min-height: 40px; color: #e8ecdf; transition: color 0.3s; }
 .fh-footer-destinations a:hover { color: #ff9dc3; }
 .fh-footer-destinations strong { font-weight: 500; letter-spacing: 0.08em; color: #b9c6af; }
+.fh-footer-destinations + .fh-footer-themes { margin-top: 0; padding-top: 4px; border-top: 0; }
 /* 行程頁底下的相近行程、目的地頁的其他目的地 */
 .trip-related, .dest-others { margin-top: clamp(40px, 5vw, 72px); padding-top: 32px; border-top: 1px solid var(--f-line); }
 .trip-related h2, .dest-others h2 { margin: 0 0 18px; font: 500 clamp(1.3rem, 1.1rem + 0.8vw, 1.7rem)/1.5 var(--f-serif); }
@@ -346,6 +347,19 @@ html:has(.site-header.is-home[data-scrolled="false"]) .line-fab { opacity: 0; tr
 .region-guide { max-width: 46em; margin: 18px 0 0; color: var(--f-ink-2); font-size: clamp(15px, 0.9rem + 0.15vw, 16.5px); line-height: 2.05; letter-spacing: 0.02em; }
 .region-months { margin-top: 26px; }
 .region-months h2 { margin: 0 0 12px; font: 500 15px/1.6 var(--f-sans); letter-spacing: 0.06em; color: var(--f-ink-2); }
+/* 主題頁：適合的季節、服務主題的服務內容與規劃流程。 */
+.theme-season { display: flex; flex-wrap: wrap; gap: 6px 16px; max-width: 46em; margin: 22px 0 0; padding: 14px 18px; border-left: 2px solid #98683f; background: rgba(152, 104, 63, 0.06); color: var(--f-ink-2); font-size: 15px; line-height: 1.9; }
+.theme-season strong { font-weight: 600; letter-spacing: 0.08em; color: var(--f-ink); }
+.theme-offers, .theme-steps { margin-top: clamp(40px, 5vw, 72px); padding-top: 32px; border-top: 1px solid var(--f-line); }
+.theme-offers h2, .theme-steps h2 { margin: 0 0 22px; font: 500 clamp(1.3rem, 1.1rem + 0.8vw, 1.7rem)/1.5 var(--f-serif); }
+.theme-offers ul, .theme-steps ol { display: grid; gap: 0 32px; margin: 0; padding: 0; list-style: none; }
+.theme-offers ul { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.theme-steps ol { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
+@media (max-width: 760px) { .theme-offers ul, .theme-steps ol { grid-template-columns: 1fr; grid-auto-flow: row; } .theme-offers li:last-child, .theme-steps li:last-child { border-bottom: 0; } }
+.theme-offers li, .theme-steps li { padding: 18px 0; border-bottom: 1px solid var(--f-line); }
+.theme-offers h3, .theme-steps h3 { margin: 0 0 8px; font: 600 1.05rem/1.5 var(--f-sans); color: var(--f-ink); }
+.theme-offers p, .theme-steps p { margin: 0; color: var(--f-ink-2); font-size: 14.5px; line-height: 1.9; }
+.theme-steps li span { display: block; margin-bottom: 6px; font: 500 12px/1.4 var(--f-sans); letter-spacing: 0.16em; color: #98683f; }
 /* 目的地頁：行程列表後的旅遊指南與常見問題。 */
 .dest-guide, .dest-faq { margin-top: clamp(48px, 6vw, 88px); padding-top: 32px; border-top: 1px solid var(--f-line); }
 .dest-guide h2, .dest-faq h2 { margin: 0 0 20px; font: 500 clamp(1.3rem, 1.1rem + 0.8vw, 1.7rem)/1.5 var(--f-serif); }

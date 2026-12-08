@@ -4,6 +4,7 @@ import { getSiteContentWithMeta } from "@/lib/site-content";
 import { getSiteOrigin } from "@/lib/site-url";
 import { tripPath } from "@/lib/trip-values";
 import { tripDestinations } from "@/lib/destinations";
+import { allThemes, themeIndexable, themePath, themeTrips } from "@/lib/themes";
 import {
   departureMonthOptions,
   departureRows,
@@ -57,6 +58,14 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       ...modified(latest(region.trips.map((trip) => trip.updatedAt))),
       changeFrequency: "weekly" as const,
       priority: 0.8,
+    })),
+    // 主題頁：服務主題一律收錄，行程主題只收行程夠多的（lib/themes.ts 的 minThemeTrips）。
+    { url: `${origin}/themes`, lastModified, changeFrequency: "weekly" as const, priority: 0.8 },
+    ...allThemes().filter((theme) => themeIndexable(theme, content.trips)).map((theme) => ({
+      url: `${origin}${themePath(theme)}`,
+      ...(theme.kind === "trips" ? modified(latest(themeTrips(theme, content.trips).map((trip) => trip.updatedAt))) : {}),
+      changeFrequency: (theme.kind === "trips" ? "weekly" : "monthly") as "weekly" | "monthly",
+      priority: theme.kind === "trips" ? 0.8 : 0.7,
     })),
     ...content.trips.map((trip) => ({
       url: `${origin}${tripPath(trip)}`,

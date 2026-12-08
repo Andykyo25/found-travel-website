@@ -24,6 +24,7 @@ import { SiteFooter } from "@/app/components/SiteFooter";
 import { SplitText } from "@/app/components/SplitText";
 import { tripFacts } from "@/lib/trip-facts";
 import { CommunityInline } from "@/app/components/CommunityInvite";
+import { themePath, tripThemes } from "@/lib/themes";
 
 export const dynamic = "force-dynamic";
 
@@ -74,6 +75,8 @@ export default async function TripPage({ params }: PageProps) {
     ...(regionPage ? [{ name: regionPage.title, path: regionPage.path }] : []),
   ];
   const related = relatedTrips(content.trips, trip);
+  // 行程名稱屬於的主題（極光、賞楓…），只連收錄的主題頁。
+  const themes = tripThemes(trip, content.trips);
   // 後台沒手動填每日行程時，用行程 PDF 自動擷取的內容。
   const pdfItinerary = await getTripPdfItinerary(trip);
   const itinerary = resolveTripItinerary(trip, pdfItinerary);
@@ -259,6 +262,11 @@ export default async function TripPage({ params }: PageProps) {
               看全部{regionPage.title} <span aria-hidden="true">→</span>
             </Link>
           ) : null}
+          {themes.map((theme) => (
+            <Link className="fh-link" key={theme.slug} href={themePath(theme)}>
+              看全部{theme.title} <span aria-hidden="true">→</span>
+            </Link>
+          ))}
           {category ? (
             <Link className="fh-link" href={destinationPath(category)}>
               看全部{destinationTitle(category)} <span aria-hidden="true">→</span>

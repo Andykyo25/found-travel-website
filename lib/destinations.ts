@@ -133,7 +133,7 @@ export function tripDestinations(trips: Trip[], today?: number): TripDestination
 }
 
 /** 有公布團期的行程排前面，並算出已公布團期的行程數與最低團費（已出發的團期不算）。 */
-function summarizeTrips(list: Trip[], today?: number) {
+export function summarizeTrips(list: Trip[], today?: number) {
   const dated = new Set(list.filter((trip) => upcomingDepartures(trip.departures, today).length > 0));
   const ordered = [...list.filter((trip) => dated.has(trip)), ...list.filter((trip) => !dated.has(trip))];
   const prices = list
@@ -182,7 +182,8 @@ export function regionIntro(region: DestinationRegion) {
   return `找到了旅行社目前有 ${region.trips.length} 個${region.name}行程。${datedSentence(region)}。`;
 }
 
-function datedSentence({ trips, datedCount, lowestPrice }: { trips: Trip[]; datedCount: number; lowestPrice: number | null }) {
+/** 「其中 2 個已公布出發日期，團費 NT$19,900 起；其餘行程的團期與報價可直接問 Yui」。 */
+export function datedSentence({ trips, datedCount, lowestPrice }: { trips: Trip[]; datedCount: number; lowestPrice: number | null }) {
   const dated =
     datedCount > 0
       ? `${datedCount === trips.length ? "全部" : `其中 ${datedCount} 個`}已公布出發日期${lowestPrice ? `，團費 NT$${lowestPrice.toLocaleString("en-US")} 起` : ""}`
