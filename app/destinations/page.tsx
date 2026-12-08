@@ -54,7 +54,9 @@ export default async function DestinationsPage() {
               <div className="board-trip">
                 <h2><Link href={destination.path}>{destinationTitle(destination.name)}</Link></h2>
                 <p>
-                  {destination.regions.slice(0, 8).map((region) => <span key={region.name}>{region.name}</span>)}
+                  {destination.regions.slice(0, 8).map((region) =>
+                    region.page ? <Link key={region.name} href={region.page.path}>{region.name}</Link> : <span key={region.name}>{region.name}</span>,
+                  )}
                 </p>
               </div>
               <div className="board-price">

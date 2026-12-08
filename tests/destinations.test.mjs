@@ -132,3 +132,59 @@ test("the homepage lists the newest priced trips first and trips without a price
   ]);
   assert.equal(tripFirstCount, 6);
 });
+
+test("region pages merge the free-form region text and only index regions with enough trips", async () => {
+  const { primaryRegion, regionDefinitions, regionDestinationSlugs, minRegionTrips } = await import("../lib/destination-regions.ts");
+  const { findDestinationRegion, regionIntro, tripRegionPage } = await import("../lib/destinations.ts");
+  const { regionFaqs } = await import("../lib/destination-guides.ts");
+
+  // 每個目的地底下的地區代稱不重複，每個地區都有比對用的詞。
+  for (const slug of regionDestinationSlugs) {
+    const definitions = regionDefinitions(slug);
+    assert.equal(new Set(definitions.map((d) => d.slug)).size, definitions.length, slug);
+    assert.ok(definitions.every((d) => /^[a-z0-9-]+$/.test(d.slug) && d.match.length > 0), slug);
+  }
+  // 後台實際的寫法：同一個地方的不同寫法歸到同一區，跨地區的放在最先寫到的那區。
+  const primary = (slug, text) => primaryRegion(slug, text)?.slug ?? null;
+  assert.equal(primary("japan", "東北・藏王"), "tohoku");
+  assert.equal(primary("japan", "日本的山形縣"), "tohoku");
+  assert.equal(primary("japan", "東京・富士山"), "tokyo");
+  assert.equal(primary("japan", "大阪"), "osaka-kyoto");
+  assert.equal(primary("japan", "越後湯澤・長野滑雪"), "ski");
+  assert.equal(primary("korea", "釜山・首爾"), "busan");
+  assert.equal(primary("vietnam", "峴港・北越"), "da-nang");
+  assert.equal(primary("southeast-asia", "沙巴・汶萊"), "sabah");
+  assert.equal(primary("china", "南疆"), "xinjiang");
+  assert.equal(primary("vietnam", "越南全覽"), null);
+  assert.equal(primary("japan", "首爾"), null, "只比對同一個目的地底下的地區");
+
+  const korea = [
+    trip("seoul-a", "韓國", "首爾", dated("19,900")),
+    trip("seoul-b", "韓國", "首爾"),
+    trip("busan-a", "韓國", "釜山"),
+    trip("busan-b", "韓國", "釜山"),
+    trip("both", "韓國", "釜山・首爾"),
+    trip("jeju", "韓國", "濟州"),
+  ];
+  const [destination] = tripDestinations(korea, today);
+  assert.deepEqual(destination.regions.map((r) => [r.name, r.trips.map((t) => t.id), r.page?.slug ?? null]), [
+    ["首爾", ["seoul-a", "seoul-b"], "seoul"],
+    ["釜山", ["busan-a", "busan-b", "both"], "busan"],
+    ["濟州", ["jeju"], null],
+  ]);
+  const seoul = findDestinationRegion(destination, "seoul");
+  assert.deepEqual(seoul.trips.map((t) => t.id), ["seoul-a", "seoul-b", "both"], "跨地區的行程也列在首爾頁");
+  assert.equal(seoul.path, "/destinations/korea/seoul");
+  assert.equal(seoul.title, "首爾旅遊行程");
+  assert.equal(seoul.indexable, true);
+  assert.equal(findDestinationRegion(destination, encodeURIComponent("濟州")).indexable, false, `少於 ${minRegionTrips} 個行程不收錄`);
+  assert.equal(findDestinationRegion(destination, "tokyo"), undefined);
+  assert.equal(regionIntro(seoul), "找到了旅行社目前有 3 個首爾行程。其中 1 個已公布出發日期，團費 NT$19,900 起；其餘行程的團期與報價可直接問 Yui。");
+  assert.equal(tripRegionPage([destination], korea[4])?.slug, "busan");
+  assert.equal(tripRegionPage([destination], korea[5]), null, "地區頁不收錄時，行程頁不連過去");
+
+  const faqs = regionFaqs(seoul, ["2027 年 1 月"]);
+  assert.deepEqual(faqs.map((f) => f.question), ["首爾行程大概要玩幾天？", "首爾行程什麼時候出發？", "可以客製首爾行程或親友包團嗎？"]);
+  assert.match(faqs[1].answer, /2027 年 1 月 出發/);
+  assert.match(regionFaqs(seoul, [])[1].answer, /還沒公布團期/);
+});

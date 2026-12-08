@@ -41,7 +41,9 @@ export async function GET() {
         : "出發日期洽詢";
       return `- [${line(trip.title)}](${origin}${tripPath(trip)})：${[trip.region, trip.days, price, dates].filter(Boolean).map(line).join("・")}`;
     });
-    return [`## ${destinationTitle(destination.name)}`, "", `全部行程：${origin}${encodeURI(destination.path)}`, "", ...trips].join("\n");
+    const regionPages = destination.regionPages.filter((region) => region.indexable);
+    const regions = regionPages.length ? [`各地區：${regionPages.map((region) => `[${line(region.name)}](${origin}${region.path})`).join("、")}`, ""] : [];
+    return [`## ${destinationTitle(destination.name)}`, "", `全部行程：${origin}${encodeURI(destination.path)}`, "", ...regions, ...trips].join("\n");
   });
 
   const body = [

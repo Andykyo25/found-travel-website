@@ -5,7 +5,7 @@
 // 只寫長期穩定的原則，並提醒以官方公告為準；不寫具體價格（多數行程刻意維持「洽詢」）。
 //
 // 只 import type 與純函式，測試可以直接載入。
-import type { TripDestination } from "@/lib/destinations";
+import type { DestinationRegion, TripDestination } from "@/lib/destinations";
 
 export type DestinationFaq = { question: string; answer: string };
 
@@ -344,7 +344,7 @@ export function destinationGuide(slug: string): DestinationGuide | null {
 export const guidedDestinationSlugs = Object.keys(guides);
 
 /** 從行程天數（「5日」「10日」）算出天數範圍與最常見的天數。 */
-export function tripLengthSummary(destination: TripDestination) {
+export function tripLengthSummary(destination: Pick<TripDestination, "trips">) {
   const days = destination.trips
     .map((trip) => Number.parseInt(String(trip.days).replace(/[^\d]/g, ""), 10))
     .filter((value) => Number.isFinite(value) && value > 0);
@@ -358,20 +358,41 @@ export function tripLengthSummary(destination: TripDestination) {
 /** 每個目的地都有的問答：天數（資料計算）與客製包團。 */
 export function destinationFaqs(destination: TripDestination): DestinationFaq[] {
   const guide = destinationGuide(destination.slug);
-  const length = tripLengthSummary(destination);
-  const faqs: DestinationFaq[] = [...(guide?.faqs ?? [])];
-  if (length) {
-    faqs.push({
-      question: `${destination.name}行程大概要玩幾天？`,
-      answer:
-        length.min === length.max
-          ? `目前的${destination.name}行程都是 ${length.min} 天。`
-          : `目前的${destination.name}行程從 ${length.min} 天到 ${length.max} 天都有，最多的是 ${length.common} 天的行程。可以依假期長短與想去的地區挑選。`,
-    });
-  }
-  faqs.push({
-    question: `可以客製${destination.name}行程或親友包團嗎？`,
+  return [...(guide?.faqs ?? []), ...lengthFaq(destination.name, destination), customTripFaq(destination.name)];
+}
+
+/**
+ * 地區頁的問答：天數、出發月份都由資料計算，再加上客製包團。
+ * monthLabels 是已公布團期的月份（「2027 年 1 月」），由頁面從團期算好傳進來。
+ */
+export function regionFaqs(region: DestinationRegion, monthLabels: string[]): DestinationFaq[] {
+  return [
+    ...lengthFaq(region.name, region),
+    {
+      question: `${region.name}行程什麼時候出發？`,
+      answer: monthLabels.length
+        ? `目前已公布的團期在 ${monthLabels.join("、")} 出發；其他日期，或還沒公布團期的行程，可以直接問 Yui。`
+        : `目前的${region.name}行程還沒公布團期，最新的出發日期與報價可以直接問 Yui。`,
+    },
+    customTripFaq(region.name),
+  ];
+}
+
+function lengthFaq(name: string, source: Pick<TripDestination, "trips">): DestinationFaq[] {
+  const length = tripLengthSummary(source);
+  if (!length) return [];
+  return [{
+    question: `${name}行程大概要玩幾天？`,
+    answer:
+      length.min === length.max
+        ? `目前的${name}行程都是 ${length.min} 天。`
+        : `目前的${name}行程從 ${length.min} 天到 ${length.max} 天都有，最多的是 ${length.common} 天的行程。可以依假期長短與想去的地區挑選。`,
+  }];
+}
+
+function customTripFaq(name: string): DestinationFaq {
+  return {
+    question: `可以客製${name}行程或親友包團嗎？`,
     answer: "可以。家庭出遊、親友自組或企業員工旅遊，都可以依人數、日期與預算調整行程與住宿。告訴 Yui 想去的地方和同行者的需求，我們會整理適合的安排再與你聯繫。",
-  });
-  return faqs;
+  };
 }
