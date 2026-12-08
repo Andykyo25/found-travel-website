@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { SiteContent } from "@/lib/site-content";
 import { telephoneHref } from "@/lib/structured-data";
 import { tripDestinations } from "@/lib/destinations";
+import { complaintHotline } from "@/lib/consumer-protection";
 import { SocialLinks, tokyoNikkiUrl } from "./SocialLinks";
 import { CommunityFooterLink } from "./CommunityInvite";
 
@@ -46,6 +47,7 @@ export function SiteFooter({
           {content.email ? (
             <span>Email：<a href={`mailto:${content.email}`}>{content.email}</a></span>
           ) : null}
+          <span>消費者申訴專線：<a href={telephoneHref(complaintHotline)}>{complaintHotline}</a></span>
         </div>
         <nav className="fh-footer-links" aria-label="頁尾導覽">
           <Link href={home ? "#journeys" : "/#journeys"}>精選行程</Link>
@@ -55,6 +57,7 @@ export function SiteFooter({
           <Link href="/vip">VIP集點</Link>
           <Link href="/about">關於我們</Link>
           <Link href="/contact">聯絡表單</Link>
+          <Link href="/privacy">消費者權益及隱私權政策</Link>
           <Link href="/news/add-to-home-screen">加到手機主畫面</Link>
           <a href={tokyoNikkiUrl} target="_blank" rel="noopener">東京民宿包車 <span aria-hidden="true">↗</span></a>
           {/* 後台入口不放在前台：業務直接輸入 /studio 登入。 */}

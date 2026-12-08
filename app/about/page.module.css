@@ -95,7 +95,17 @@
 .contactActions a { display: inline-flex; align-items: center; justify-content: space-between; gap: 36px; padding: 19px 30px; border: 1px solid #bac5ae; font-size: 15px; letter-spacing: .06em; }
 .contactActions a:first-child { background: #f2f0e6; color: #304738; }
 .contactActions a:hover { background: #dce3d3; color: #293e36; }
+/* 消費者權益與隱私權：在旅人好評與聯絡區之間，連到 /privacy 的完整說明。 */
+.assurance { display: grid; grid-template-columns: .8fr 1.4fr; gap: 80px; align-items: start; border-top: 1px solid var(--about-line); }
+.assuranceBody > p { color: var(--about-muted); line-height: 2.1; font-size: 16px; }
+.assuranceHotline { display: grid; gap: 4px; margin-top: 28px; padding: 24px 28px; background: #eeefe7; border: 1px solid var(--about-line); }
+.assuranceHotline span { font-size: 13px; letter-spacing: .1em; color: var(--about-muted); }
+.assuranceHotline a { font-family: var(--f-display); font-size: clamp(30px, 3vw, 42px); line-height: 1.2; font-variant-numeric: tabular-nums; }
+.assuranceHotline a:hover { color: #98683f; }
+.assuranceHotline small { font-size: 13px; color: var(--about-muted); }
+.assuranceLinks { display: flex; flex-wrap: wrap; gap: 8px 40px; margin-top: 22px; }
 @media (max-width: 1100px) {
+  .assurance { gap: 45px; grid-template-columns: .7fr 1.3fr; }
   .story { gap: 45px; grid-template-columns: .7fr 1.3fr; }
   .service { gap: 36px; }
   .serviceCopy > p:not(.eyebrow) { font-size: 15px; }
@@ -139,7 +149,10 @@
   .heroDescription { font-size: 14px; margin-top: 22px !important; }
   .heroSignature { display: none; }
   .sectionNav { justify-content: space-between; gap: 12px; margin-top: 28px; padding: 16px 0; }
-  .sectionNav a { gap: 7px; }
+  .sectionNav a { flex-direction: column; gap: 2px; }
+  .assurance { grid-template-columns: 1fr; gap: 26px; }
+  .assuranceBody > p { font-size: 15px; }
+  .assuranceHotline { padding: 20px 22px; }
   .sectionNav span { font-size: 12px; }
   .section { width: calc(100% - 48px); padding: 64px 0; }
   .sectionHead { display: block; margin-bottom: 32px; }

@@ -63,6 +63,7 @@ export async function GET() {
     `- [VIP 集點](${origin}/vip)：參加指定行程累積點數，升等會員卡後享團費優惠`,
     `- [關於 Yui](${origin}/about)：旅遊顧問 Yui（${consultant.name}）的介紹、專屬服務與旅客回饋`,
     `- [聯絡與報名](${origin}/contact)：詢問表單`,
+    `- [消費者權益保護與隱私權政策](${origin}/privacy)：申訴專線、客訴處理流程與個人資料保護說明`,
     `- [最新消息](${origin}/news)`,
     "",
     ...sections.flatMap((section) => [section, ""]),
