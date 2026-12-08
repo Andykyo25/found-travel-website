@@ -25,6 +25,9 @@ export type DrivePdfRow = {
 
 type DriveFileOption = { id: string; name: string; path: string; modified: string };
 
+/** 讀不到、先沿用上次清單的資料夾；until 之後還讀不到，就不再沿用。 */
+export type HeldFolderNotice = { root: string; since: string; until: string; files: number };
+
 type Filter = "decide" | "no-drive" | "replaced" | "current" | "other" | "all";
 const filterLabels: Record<Filter, string> = {
   decide: "需要決定",
@@ -86,6 +89,7 @@ export function DrivePdfPanel({
   running,
   syncedAt,
   error,
+  held,
   rows,
   files,
 }: {
@@ -93,6 +97,7 @@ export function DrivePdfPanel({
   running: boolean;
   syncedAt: string | null;
   error: { text: string; at: string } | null;
+  held: HeldFolderNotice[];
   rows: DrivePdfRow[];
   files: DriveFileOption[];
 }) {
@@ -159,6 +164,13 @@ export function DrivePdfPanel({
           {when(error.at)} 同步失敗：{error.text}。官網維持上一次的結果；請稍後按「立即同步」，若仍失敗請聯絡網站管理者。
         </p>
       ) : null}
+      {held.map((folder) => (
+        <p key={folder.root} className="studio-warning" role="alert">
+          Drive 上的「{folder.root}」資料夾從 {when(folder.since)} 起讀不到檔案（上次有 {folder.files} 個）。
+          這個資料夾的方案先沿用上次的結果，其他資料夾照常同步。請確認業務系統裡這個資料夾還在；
+          到 {when(folder.until)} 還讀不到，就當成已經拿掉，相關方案會改列在「Drive 上沒有」。
+        </p>
+      ))}
       {message ? (
         <p className={message.kind === "error" ? "studio-warning" : "tour-feed-done"} role="status">{message.text}</p>
       ) : null}

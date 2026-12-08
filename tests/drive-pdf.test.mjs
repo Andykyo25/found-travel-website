@@ -3,10 +3,12 @@ import test from "node:test";
 import {
   applyDrivePdfs,
   autoLinkPlan,
+  drivePathKey,
   drivePlanKey,
   drivePlanStatus,
   driveTime,
   findReplacement,
+  holdVanishedFolders,
   fingerprintMatch,
   conflictsWithPdfSource,
   flattenDriveTree,
@@ -222,6 +224,101 @@ test("finds a re-uploaded file with the same name in the same folder", () => {
   const previous = { driveName: "「釜慶邱」釜山五日.pdf", drivePath: "11.韓國 > 2.釜山" };
   assert.equal(findReplacement(previous, files)?.id, "busanTR0000001");
   assert.equal(findReplacement({ ...previous, drivePath: "11.韓國 > 9.別的" }, files), null);
+  // 業務系統把資料夾名稱的空白從半形換成全形：還是同一個資料夾。
+  assert.equal(findReplacement({ ...previous, drivePath: "11.韓　國 > 2. 釜山" }, files)?.id, "busanTR0000001");
+});
+
+const folder = (root, count, extra = {}) =>
+  Array.from({ length: count }, (_, i) => ({ id: `${root.replace(/\W/g, "x")}file${String(i).padStart(6, "0")}`, name: `${i}.pdf`,
+    path: `${root} > 1台北出發`, modified: "2026-12-01T00:00:00.000Z", ...extra }));
+
+test("a folder renamed only in its spacing is not treated as vanished", () => {
+  const before = [...folder("01.國  旅", 6), ...folder("11.韓國", 6)];
+  const now = [...folder("01.國　旅", 6).map((file, i) => ({ ...file, id: `renamed${String(i).padStart(7, "0")}` })), ...folder("11.韓國", 6)];
+  const result = holdVanishedFolders(now, before, "2026-12-08T07:43:00.000Z");
+  assert.deepEqual(result.held, []);
+  assert.equal(result.files, now);
+  assert.equal(drivePathKey("01.國  旅 > 1台北出發"), drivePathKey("01.國　旅 > 1台北出發"));
+});
+
+test("keeps the last list of an unreadable folder for a week while the others sync", () => {
+  const before = [...folder("01.國  旅", 6), ...folder("11.韓國", 6), ...folder("99.少", 3)];
+  const now = folder("11.韓國", 6);
+  const at = "2026-12-08T07:43:00.000Z";
+  const first = holdVanishedFolders(now, before, at);
+  assert.deepEqual(first.held, [{ root: "01.國  旅", since: at, files: 6 }]);
+  assert.equal(first.files.length, 12);
+  assert.ok(first.files.slice(6).every((file) => file.heldSince === at && file.path.startsWith("01.國  旅")));
+  // 不到 5 個檔的資料夾不見了，照常當成拿掉。
+  assert.ok(!first.files.some((file) => file.path.startsWith("99.少")));
+
+  // 下一輪還是讀不到：從第一次讀不到的時間起算。
+  const later = holdVanishedFolders(now, first.files, "2026-12-14T07:43:00.000Z");
+  assert.deepEqual(later.held, [{ root: "01.國  旅", since: at, files: 6 }]);
+  // 超過 7 天就不再沿用。
+  assert.deepEqual(holdVanishedFolders(now, first.files, "2026-12-15T08:00:00.000Z"), { files: now, held: [] });
+  // 原本的檔搬到別的資料夾（編號沒變）：是搬家不是不見。
+  const moved = [...now, ...folder("01.國  旅", 6).map((file) => ({ ...file, path: "20.國內 > 台北" }))];
+  assert.deepEqual(holdVanishedFolders(moved, before, at).held, []);
+});
+
+test("a sync with one unreadable folder still updates the rest", async (t) => {
+  const { S3Client } = await import("@aws-sdk/client-s3");
+  const { syncDrivePdfs } = await import("../lib/drive-pdf-sync.ts");
+  const { defaultSiteContent } = await import("../lib/site-content.ts");
+  t.mock.property(process, "env", { ...process.env, FOUND_DESIGN_PREVIEW: "0", BUCKET_NAME: "test", BUCKET_ENDPOINT: "https://example.invalid",
+    BUCKET_ACCESS_KEY_ID: "test", BUCKET_SECRET_ACCESS_KEY: "test", TOUR_FEED_EMAIL: "a", TOUR_FEED_PASSWORD: "b",
+    TOUR_FEED_API_KEY: "c", TOUR_FEED_API_URL: "https://feed.example" });
+  const siteKey = "trip-pdfs/1780000000000-00000000-0000-0000-0000-000000000001.pdf";
+  const url = "/api/trip-pdf?key=" + siteKey;
+  const domestic = folder("01.國  旅", 6);
+  const korea = { id: "koreaFile00001", name: "釜山五日.pdf", path: "11.韓國 > 2.釜山", modified: "2026-12-01T00:00:00.000Z" };
+  const trip = { ...defaultSiteContent.trips[0], id: "sample", plans: [{ ...defaultSiteContent.trips[0].plans[0], id: "p1", documentType: "pdf", documentUrl: url }] };
+  const tracked = (file) => ({ baseUrl: url, driveId: file.id, driveName: file.name, drivePath: file.path, linkedBy: "auto", driveVersion: file.modified, pdfKey: "" });
+  const content = { ...defaultSiteContent, trips: [trip, { ...trip, id: "other" }] };
+  const state = { syncedAt: "2026-12-04T06:38:00Z", plans: { "sample:p1": tracked(domestic[0]), "other:p1": tracked(korea) } };
+  const stored = new Map([["drive-pdf/files.json", { fetchedAt: state.syncedAt, files: [...domestic, korea] }], ["drive-pdf/state.json", state],
+    ["drive-pdf/links.json", {}], ["content/site-content.json", content]]);
+  const fresh = Buffer.from("%PDF-new");
+  t.mock.method(S3Client.prototype, "send", async (command) => {
+    const key = command.input.Key;
+    if (command.constructor.name === "PutObjectCommand") {
+      stored.set(key, key.endsWith(".json") ? JSON.parse(command.input.Body) : command.input.Body);
+      return {};
+    }
+    if (command.constructor.name === "HeadObjectCommand") return { ContentLength: 8, Metadata: { filename: "local.pdf" } };
+    return { ETag: "test", Body: { transformToString: async () => JSON.stringify(stored.get(key) ?? null), transformToByteArray: async () => fresh } };
+  });
+  t.mock.method(globalThis, "fetch", async (input) => {
+    const target = new URL(input);
+    if (target.hostname === "identitytoolkit.googleapis.com") return Response.json({ idToken: "test" });
+    if (target.pathname === "/api/sales-files") return Response.json([{ id: "kr", name: "１１＊韓國" }, { id: "tw", name: "０１＊國旅" }]);
+    // 國旅的資料夾樹這次是空的；韓國那份 Drive 上有新版。
+    if (target.pathname === "/api/itineraries-tree") {
+      return Response.json(target.searchParams.get("fileName") === "１１＊韓國"
+        ? { path: "11.韓國 > 2.釜山", files: [{ id: korea.id, name: korea.name, modifiedTime: "2026/12/07 10:00:00" }] }
+        : { path: "01.國　旅", files: [], subfolders: [] });
+    }
+    if (target.searchParams.get("id") === korea.id) {
+      downloads.push(korea.id);
+      return new Response(fresh);
+    }
+    throw Error("Unexpected request " + target);
+  });
+  const downloads = [];
+  t.mock.method(console, "error", () => {});
+  const result = await syncDrivePdfs();
+  assert.deepEqual(result.heldFolders, ["01.國  旅"]);
+  const saved = stored.get("drive-pdf/state.json");
+  assert.equal(saved.error, undefined);
+  assert.deepEqual(saved.heldFolders.map((held) => held.root), ["01.國  旅"]);
+  // 韓國照常同步：Drive 上的新版有去下載（單元測試環境換檔會在擷取每日行程時失敗，不影響這裡要驗的事）。
+  assert.deepEqual(downloads, [korea.id]);
+  const savedFiles = stored.get("drive-pdf/files.json").files;
+  assert.equal(savedFiles.find((file) => file.id === korea.id).modified, "2026-12-07T02:00:00.000Z");
+  // 國旅沿用上次的清單：方案照舊，不會變成「Drive 上沒有」。
+  assert.equal(savedFiles.length, 7);
+  assert.deepEqual(saved.plans["sample:p1"], state.plans["sample:p1"]);
 });
 
 test("recognises draft folders and upload times from storage keys", () => {
