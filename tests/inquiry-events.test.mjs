@@ -11,7 +11,10 @@ test("only public pages are counted, without query strings", () => {
   assert.equal(normalizeInquiryPath("/trips/busan-value-6d?utm=x#plans"), "/trips/busan-value-6d");
   assert.equal(normalizeInquiryPath("/news/korea-k-eta-2027/"), "/news/korea-k-eta-2027");
   assert.equal(normalizeInquiryPath("/dates/month/2027-02"), "/dates/month/2027-02");
-  for (const bad of ["/studio", "/studio/contacts", "/api/contact", "/trips/a/b", "https://evil.example/", "", 42, "/" + "x".repeat(200)]) {
+  assert.equal(normalizeInquiryPath("/destinations/japan/hokkaido"), "/destinations/japan/hokkaido");
+  assert.equal(normalizeInquiryPath("/themes"), "/themes");
+  assert.equal(normalizeInquiryPath("/themes/aurora"), "/themes/aurora");
+  for (const bad of ["/studio", "/studio/contacts", "/api/contact", "/trips/a/b", "/destinations/a/b/c", "/themes/a/b", "https://evil.example/", "", 42, "/" + "x".repeat(200)]) {
     assert.equal(normalizeInquiryPath(bad), null, String(bad));
   }
   assert.ok(isInquiryKind("line") && isInquiryKind("form") && !isInquiryKind("view"));

@@ -366,15 +366,20 @@ export function destinationFaqs(destination: TripDestination): DestinationFaq[] 
  * monthLabels 是已公布團期的月份（「2027 年 1 月」），由頁面從團期算好傳進來。
  */
 export function regionFaqs(region: DestinationRegion, monthLabels: string[]): DestinationFaq[] {
+  return tripListFaqs(region.name, region.trips, monthLabels);
+}
+
+/** 一組行程共用的問答：天數、出發月份、客製包團。地區頁與主題頁都用。 */
+export function tripListFaqs(name: string, trips: TripDestination["trips"], monthLabels: string[]): DestinationFaq[] {
   return [
-    ...lengthFaq(region.name, region),
+    ...lengthFaq(name, { trips }),
     {
-      question: `${region.name}行程什麼時候出發？`,
+      question: `${name}行程什麼時候出發？`,
       answer: monthLabels.length
         ? `目前已公布的團期在 ${monthLabels.join("、")} 出發；其他日期，或還沒公布團期的行程，可以直接問 Yui。`
-        : `目前的${region.name}行程還沒公布團期，最新的出發日期與報價可以直接問 Yui。`,
+        : `目前的${name}行程還沒公布團期，最新的出發日期與報價可以直接問 Yui。`,
     },
-    customTripFaq(region.name),
+    customTripFaq(name),
   ];
 }
 

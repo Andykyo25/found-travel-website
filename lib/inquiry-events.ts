@@ -6,7 +6,7 @@ export const inquiryKinds = ["line", "form"] as const;
 export type InquiryKind = (typeof inquiryKinds)[number];
 
 /** 只收前台的頁面，擋掉亂送的路徑，也避免把後台算進來。 */
-const trackedPath = /^\/(?:$|trips\/[^/]+$|news(?:\/[^/]+)?$|dates(?:\/month\/[^/]+)?$|destinations(?:\/[^/]+)?$|find-trip$|about$|vip$|contact$)/;
+const trackedPath = /^\/(?:$|trips\/[^/]+$|news(?:\/[^/]+)?$|dates(?:\/month\/[^/]+)?$|destinations(?:\/[^/]+){0,2}$|themes(?:\/[^/]+)?$|find-trip$|about$|vip$|contact$)/;
 
 export function normalizeInquiryPath(value: unknown): string | null {
   if (typeof value !== "string" || !value.startsWith("/") || value.length > 160) return null;

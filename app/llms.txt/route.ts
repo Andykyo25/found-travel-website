@@ -1,6 +1,7 @@
 import { getSiteContent } from "@/lib/site-content";
 import { getRequestOrigin, getSiteOrigin, isTemporaryHost } from "@/lib/site-url";
 import { tripDestinations, destinationTitle } from "@/lib/destinations";
+import { allThemes, themeIndexable, themePath } from "@/lib/themes";
 import { consultant, siteDescription } from "@/lib/structured-data";
 import { resolveTripPrice } from "@/lib/trip-summary";
 import { bookableDepartures, formatPrice, parseDepartureDate, taipeiTodayTime, tripPath, upcomingDepartures } from "@/lib/trip-values";
@@ -61,6 +62,10 @@ export async function GET() {
     "",
     `- [全部出發團期](${origin}/dates)：依月份查看所有已公布的出發日與團費`,
     `- [旅遊目的地](${origin}/destinations)：依國家與地區瀏覽行程`,
+    `- [主題旅遊](${origin}/themes)：${allThemes()
+      .filter((theme) => themeIndexable(theme, content.trips))
+      .map((theme) => `[${line(theme.title)}](${origin}${themePath(theme)})`)
+      .join("、")}`,
     `- [幫我找旅行](${origin}/find-trip)：依日期、預算與目的地篩選行程`,
     `- [VIP 集點](${origin}/vip)：參加指定行程累積點數，升等會員卡後享團費優惠`,
     `- [關於 Yui](${origin}/about)：旅遊顧問 Yui（${consultant.name}）的介紹、專屬服務與旅客回饋`,

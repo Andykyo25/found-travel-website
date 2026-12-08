@@ -3,6 +3,7 @@ import type { SiteContent } from "@/lib/site-content";
 import { telephoneHref } from "@/lib/structured-data";
 import { tripDestinations } from "@/lib/destinations";
 import { complaintHotline } from "@/lib/consumer-protection";
+import { allThemes, themeIndexable, themePath } from "@/lib/themes";
 import { SocialLinks, tokyoNikkiUrl } from "./SocialLinks";
 import { CommunityFooterLink } from "./CommunityInvite";
 
@@ -19,6 +20,8 @@ export function SiteFooter({
 }) {
   // 每一頁的頁尾都連到各個目的地頁，目的地頁再連到底下的行程。
   const destinations = tripDestinations(content.trips);
+  // 主題頁也一樣：行程太少、不收錄的行程主題不放。
+  const themes = allThemes().filter((theme) => themeIndexable(theme, content.trips));
   return (
     <footer className="fh-footer" role="contentinfo">
       <div className="fh-wrap fh-footer-grid">
@@ -71,6 +74,12 @@ export function SiteFooter({
           ))}
         </nav>
       ) : null}
+      <nav className="fh-wrap fh-footer-destinations fh-footer-themes" aria-label="主題旅遊">
+        <Link href="/themes"><strong>主題旅遊</strong></Link>
+        {themes.map((theme) => (
+          <Link key={theme.slug} href={themePath(theme)}>{theme.name}</Link>
+        ))}
+      </nav>
       <div className="fh-wordmark" aria-hidden="true">FOUND</div>
       <div className="fh-wrap fh-colophon">
         <span>FOUND TRAVEL — 好旅行，被好好照顧。</span>

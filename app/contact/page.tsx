@@ -18,6 +18,7 @@ import { getSiteOrigin } from "@/lib/site-url";
 import { SiteHeader } from "@/app/components/SiteHeader";
 import { SiteFooter } from "@/app/components/SiteFooter";
 import { SplitText } from "@/app/components/SplitText";
+import { findTheme, themePath } from "@/lib/themes";
 
 export const dynamic = "force-dynamic";
 
@@ -64,19 +65,25 @@ export default async function ContactPage({
   // 額滿的團期點「排候補或問相近日期」過來（&waitlist=1）：訊息改成排候補。
   // 選到的日期本身已額滿也算：從航空版本卡片或其他入口進來，都一樣是排候補。
   const waitlist = Boolean(departure) && (params.waitlist === "1" || departureAvailability(departure?.note) === "full");
+  // 從服務主題頁（企業旅遊、高爾夫、私人訂製）點「填寫需求」過來的（/contact?theme=golf）：預填該主題要問的欄位。
+  const requestedTheme = findTheme(typeof params.theme === "string" ? params.theme : undefined);
+  const theme = !trip && requestedTheme?.kind === "service" ? requestedTheme : undefined;
+  const origin = await getSiteOrigin();
   // 從行程頁點「諮詢這趟旅行」或「詢問此團期」過來的：這頁所有 LINE 按鈕一樣預填行程（和已選的團期、方案）。
   const linePrefill = trip
     ? linePrefillAttributes(
         await lineAccountId(content.lineUrl),
         tripLineMessage({
           title: trip.title,
-          url: `${await getSiteOrigin()}${tripPath(trip)}`,
+          url: `${origin}${tripPath(trip)}`,
           departure: departure ? formatDepartureDate(departure.date) : undefined,
           plan: plan ? tripPlanLabel(plan) : undefined,
           waitlist,
         }),
       )
-    : {};
+    : theme
+      ? linePrefillAttributes(await lineAccountId(content.lineUrl), tripLineMessage({ title: theme.title, url: `${origin}${themePath(theme)}` }))
+      : {};
   const initialMessage = trip
     ? [
         waitlist ? `想排候補：${trip.title}` : `想諮詢：${trip.title}`,
@@ -90,7 +97,7 @@ export default async function ContactPage({
       ]
         .filter(Boolean)
         .join("\n")
-    : "";
+    : (theme?.inquiry ?? "");
 
   return (
     <>
@@ -113,7 +120,7 @@ export default async function ContactPage({
           key={initialMessage}
           lineUrl={content.lineUrl}
           initialMessage={initialMessage}
-          source={trip ? tripPath(trip) : undefined}
+          source={trip ? tripPath(trip) : theme ? themePath(theme) : undefined}
         />
       </section>
 
