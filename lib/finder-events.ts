@@ -1,4 +1,4 @@
-export const finderEvents = ["view", "start", "complete", "no_results", "contact_saved"] as const;
+export const finderEvents = ["view", "start", "complete", "no_results", "ai_shown", "contact_saved"] as const;
 export type FinderEvent = typeof finderEvents[number];
 // No contact text, URL query parameters, customer identifiers or phone numbers.
 export function recordFinderEvent(event: FinderEvent) {

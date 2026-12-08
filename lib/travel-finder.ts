@@ -221,8 +221,11 @@ export function relaxOptions(trips: Trip[], needs: TravelNeeds, today = taipeiTo
   return withCount([{ label: custom ? "不限條件，看看現成的跟團行程" : "清除全部條件", patch: { destination: "", start: "", end: "", budget: "", airport: "", ...(custom ? { service: "undecided" as const } : {}) } }]);
 }
 
-export function needsSummary(needs: TravelNeeds, selected: { candidate: TravelCandidate; departureId: string }[]) {
-  return ["來源：官網旅行需求入口 /find-trip", `服務：${serviceLabels[needs.service]}`, `目的地／航點：${needs.destination || "尚未決定"}`, `出發日範圍：${needs.start || "不限"} ～ ${needs.end || "不限"}`, `每人預算上限：${needs.budget ? `NT$${needs.budget}` : "尚未決定"}`, `出發機場：${needs.airport || "尚未決定"}`, `同行人數：${needs.people || "尚未決定"}`, ...(needs.service === "partial" ? [`回程日期：${needs.returnDate || "尚未決定"}`, `行李需求：${needs.luggage || "尚未決定"}`] : []), ...(needs.service === "custom" ? [`住宿／交通需求：${needs.stayTransport || "尚未決定"}`] : []), `原始補充需求：${needs.details || "未提供"}`, "候選方案（非訂位／報價承諾）：", ...selected.map(({ candidate: c, departureId }) => {
+/** ai：AI 小幫手讀到的需求與推薦，一起交給 Yui 參考；推薦不等於旅客已選擇。 */
+export function needsSummary(needs: TravelNeeds, selected: { candidate: TravelCandidate; departureId: string }[], ai?: { understanding: string; picks: { candidate: TravelCandidate; reason: string }[] }) {
+  // 沒寫心願時 AI 不另外整理需求（understanding 是空的），只附推薦。
+  const aiLines = ai ? [...(ai.understanding ? [`AI 小幫手判讀（僅供參考）：${ai.understanding}`] : []), ...(ai.picks.length ? ["AI 推薦（旅客未必選擇）：", ...ai.picks.map(({ candidate: c, reason }) => `${c.trip.title}｜${tripPlanLabel(c.plan)} [${c.key}]：${reason}`)] : ["AI 推薦：目前行程中沒有特別貼近心願的選擇"])] : [];
+  return ["來源：官網旅行需求入口 /find-trip", `服務：${serviceLabels[needs.service]}`, `目的地／航點：${needs.destination || "尚未決定"}`, `出發日範圍：${needs.start || "不限"} ～ ${needs.end || "不限"}`, `每人預算上限：${needs.budget ? `NT$${needs.budget}` : "尚未決定"}`, `出發機場：${needs.airport || "尚未決定"}`, `同行人數：${needs.people || "尚未決定"}`, ...(needs.service === "partial" ? [`回程日期：${needs.returnDate || "尚未決定"}`, `行李需求：${needs.luggage || "尚未決定"}`] : []), ...(needs.service === "custom" ? [`住宿／交通需求：${needs.stayTransport || "尚未決定"}`] : []), `原始補充需求：${needs.details || "未提供"}`, ...aiLines, "候選方案（非訂位／報價承諾）：", ...selected.map(({ candidate: c, departureId }) => {
     const d = c.departures.find(item => item.id === departureId);
     const price = d?.price || c.plan.price || c.trip.price;
     const basis = basisLabels[priceBasis(c.plan, price)];

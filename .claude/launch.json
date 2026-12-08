@@ -5,6 +5,7 @@
       "name": "found-travel-dev",
       "runtimeExecutable": "npm",
       "runtimeArgs": ["run", "dev"],
+      "env": { "NODE_USE_SYSTEM_CA": "1" },
       "port": 3001
     },
     {
