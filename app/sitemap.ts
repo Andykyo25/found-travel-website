@@ -51,6 +51,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       changeFrequency: "weekly" as const,
       priority: 0.9,
     })),
+    // 地區頁只收錄行程夠多的（lib/destination-regions.ts 的 minRegionTrips）。
+    ...destinations.flatMap((destination) => destination.regionPages.filter((region) => region.indexable)).map((region) => ({
+      url: `${origin}${region.path}`,
+      ...modified(latest(region.trips.map((trip) => trip.updatedAt))),
+      changeFrequency: "weekly" as const,
+      priority: 0.8,
+    })),
     ...content.trips.map((trip) => ({
       url: `${origin}${tripPath(trip)}`,
       ...modified(trip.updatedAt),

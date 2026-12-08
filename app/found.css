@@ -339,6 +339,13 @@ html:has(.site-header.is-home[data-scrolled="false"]) .line-fab { opacity: 0; tr
 /* 行程頁底下的相近行程、目的地頁的其他目的地 */
 .trip-related, .dest-others { margin-top: clamp(40px, 5vw, 72px); padding-top: 32px; border-top: 1px solid var(--f-line); }
 .trip-related h2, .dest-others h2 { margin: 0 0 18px; font: 500 clamp(1.3rem, 1.1rem + 0.8vw, 1.7rem)/1.5 var(--f-serif); }
+/* 目的地頁：每組地區標題右側連到地區頁。 */
+.board-group-link { margin-left: auto; font: 500 14px/1.6 var(--f-sans); letter-spacing: 0.02em; color: var(--f-ink-2); border-bottom: 1px solid var(--f-line); white-space: nowrap; transition: color 0.2s; }
+.board-group-link:hover { color: #98683f; }
+/* 地區頁：開頭的地區介紹與出發月份。 */
+.region-guide { max-width: 46em; margin: 18px 0 0; color: var(--f-ink-2); font-size: clamp(15px, 0.9rem + 0.15vw, 16.5px); line-height: 2.05; letter-spacing: 0.02em; }
+.region-months { margin-top: 26px; }
+.region-months h2 { margin: 0 0 12px; font: 500 15px/1.6 var(--f-sans); letter-spacing: 0.06em; color: var(--f-ink-2); }
 /* 目的地頁：行程列表後的旅遊指南與常見問題。 */
 .dest-guide, .dest-faq { margin-top: clamp(48px, 6vw, 88px); padding-top: 32px; border-top: 1px solid var(--f-line); }
 .dest-guide h2, .dest-faq h2 { margin: 0 0 20px; font: 500 clamp(1.3rem, 1.1rem + 0.8vw, 1.7rem)/1.5 var(--f-serif); }
@@ -498,7 +505,9 @@ html[data-intro="skip"] .fh-intro { display: none; }
 .public-page { width: 100%; max-width: calc(var(--f-max) + var(--f-gutter) * 2); margin: 0 auto; padding: var(--hdr) var(--f-gutter) clamp(80px, 10vw, 150px); }
 .public-page > .site-header { padding-inline: var(--f-gutter); background: var(--f-paper); }
 .public-page > .site-header[data-scrolled="true"] { background: rgba(250, 248, 243, 0.86); }
-.page-breadcrumb { padding-block: 30px 0; font-size: 13.5px; letter-spacing: 0.06em; color: var(--f-ink-3); }
+/* 地區頁、行程頁的麵包屑有四層：手機上換行，每一層的文字不拆開。 */
+.page-breadcrumb { flex-wrap: wrap; row-gap: 0; padding-block: 30px 0; font-size: 13.5px; letter-spacing: 0.06em; color: var(--f-ink-3); }
+.page-breadcrumb a { white-space: nowrap; }
 .page-breadcrumb a { border-bottom-color: var(--f-line); }
 .page-breadcrumb a:hover { color: var(--f-pink-deep); border-bottom-color: currentColor; }
 

@@ -11,8 +11,8 @@ import { getSiteContent } from "@/lib/site-content";
 import { getSiteOrigin } from "@/lib/site-url";
 import { breadcrumbJsonLd, faqJsonLd } from "@/lib/structured-data";
 import { destinationFaqs, destinationGuide } from "@/lib/destination-guides";
-import { nextDepartureLabel } from "@/lib/trip-filters";
-import { formatPrice, tripPath } from "@/lib/trip-values";
+import { tripPath } from "@/lib/trip-values";
+import { DestinationTripRow } from "@/app/components/DestinationTripRow";
 
 export const dynamic = "force-dynamic";
 
@@ -112,35 +112,14 @@ export default async function DestinationPage({ params }: PageProps) {
             <h2 className="board-group-title">
               {region.name}
               <small>{region.trips.length} 個行程</small>
+              {region.page ? (
+                <Link className="board-group-link" href={region.page.path}>
+                  {region.page.title} <span aria-hidden="true">→</span>
+                </Link>
+              ) : null}
             </h2>
             <div className="board-rows">
-              {region.trips.map((trip) => (
-                <article className="board-row" key={trip.id}>
-                  <div className="board-date">{trip.days}</div>
-                  <div className="board-trip">
-                    <h3><Link href={tripPath(trip)}>{trip.title}</Link></h3>
-                    <p>
-                      <span>{trip.region}</span>
-                      <span>{nextDepartureLabel(trip)}</span>
-                    </p>
-                  </div>
-                  <div className="board-price">
-                    {/洽詢/.test(trip.price) || !trip.price ? (
-                      <span className="board-price-ask">價格洽詢</span>
-                    ) : (
-                      <strong>{formatPrice(trip.price, true)}</strong>
-                    )}
-                  </div>
-                  <div className="board-actions">
-                    <Link className="board-link primary" href={tripPath(trip)} aria-label={`查看${trip.title}行程內容`}>
-                      看看這趟旅行怎麼玩
-                    </Link>
-                    <Link className="board-link" href={`/contact?trip=${encodeURIComponent(trip.id)}`} aria-label={`詢問${trip.title}`}>
-                      詢問報價
-                    </Link>
-                  </div>
-                </article>
-              ))}
+              {region.trips.map((trip) => <DestinationTripRow key={trip.id} trip={trip} />)}
             </div>
           </section>
         ))}

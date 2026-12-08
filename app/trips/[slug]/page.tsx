@@ -10,7 +10,7 @@ import { JsonLd } from "@/app/components/JsonLd";
 import Link from "next/link";
 import { Fragment } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
-import { destinationPath, destinationTitle, relatedTrips } from "@/lib/destinations";
+import { destinationPath, destinationTitle, relatedTrips, tripDestinations, tripRegionPage } from "@/lib/destinations";
 import { socialMetadata, truncateText } from "@/lib/page-metadata";
 import { DepartureTable } from "@/app/components/DepartureTable";
 import { TripPlanCard } from "@/app/components/TripPlanCard";
@@ -64,11 +64,14 @@ export default async function TripPage({ params }: PageProps) {
   const linePrefill = linePrefillAttributes(lineId, tripLineMessage({ title: trip.title, url: `${origin}${tripPath(trip)}` }));
   const plans = publishedTripPlans(trip);
   const departures = upcomingDepartures(trip.departures);
-  // 麵包屑走「首頁 / 日本旅遊行程 / 這個行程」：每個行程頁都連回自己的目的地頁。
+  // 麵包屑走「首頁 / 日本旅遊行程 / 北海道旅遊行程 / 這個行程」：每個行程頁都連回自己的目的地頁，
+  // 所屬地區有地區頁時再多一層。
   const category = trip.badge?.trim();
+  const regionPage = category ? tripRegionPage(tripDestinations(content.trips), trip) : null;
   const crumbs = [
     { name: "首頁", path: "/" },
     category ? { name: destinationTitle(category), path: destinationPath(category) } : { name: "全部團期", path: "/dates" },
+    ...(regionPage ? [{ name: regionPage.title, path: regionPage.path }] : []),
   ];
   const related = relatedTrips(content.trips, trip);
   // 後台沒手動填每日行程時，用行程 PDF 自動擷取的內容。
@@ -251,6 +254,11 @@ export default async function TripPage({ params }: PageProps) {
               </li>
             ))}
           </ul>
+          {regionPage ? (
+            <Link className="fh-link" href={regionPage.path}>
+              看全部{regionPage.title} <span aria-hidden="true">→</span>
+            </Link>
+          ) : null}
           {category ? (
             <Link className="fh-link" href={destinationPath(category)}>
               看全部{destinationTitle(category)} <span aria-hidden="true">→</span>

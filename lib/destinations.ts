@@ -7,6 +7,7 @@
 // 分類沿用後台的「行程分類」欄位（trip.badge），不另外維護一份清單。只 import type 與純函式。
 import type { Trip } from "@/lib/site-content";
 import { bookableDepartures, priceValue, upcomingDepartures } from "@/lib/trip-values";
+import { matchesRegion, minRegionTrips, primaryRegion, regionDefinitions, regionTitle } from "@/lib/destination-regions";
 
 // 網址用英文代稱；清單裡沒有的分類直接用分類名稱當網址（中文網址一樣能用）。
 const slugByCategory: Record<string, string> = {
@@ -37,12 +38,34 @@ export type TripDestination = {
   slug: string;
   path: string;
   trips: Trip[];
-  /** 依後台填的地區分組；有公布團期的行程排在前面。 */
-  regions: { name: string; trips: Trip[] }[];
+  /**
+   * 依地區分組；有公布團期的行程排在前面。後台地區文字有對應的地區（lib/destination-regions.ts）時
+   * 用統一的地區名稱，跨地區的行程放在最先寫到的那一組；page 是這組的地區頁（行程夠多才有）。
+   */
+  regions: { name: string; trips: Trip[]; page: DestinationRegion | null }[];
+  /** 這個目的地底下有行程的地區頁，包含行程太少、不收錄的。 */
+  regionPages: DestinationRegion[];
   /** 已公布未來團期的行程數。 */
   datedCount: number;
   /** 未來團期裡最低的團費；沒有可判讀的價格時是 null。 */
   lowestPrice: number | null;
+};
+
+/** 地區頁（/destinations/japan/hokkaido）。 */
+export type DestinationRegion = {
+  name: string;
+  slug: string;
+  path: string;
+  /** 「北海道旅遊行程」。 */
+  title: string;
+  guide: string | null;
+  destination: { name: string; slug: string; path: string };
+  /** 屬於這個地區的行程（跨地區的行程也算），有公布團期的排在前面。 */
+  trips: Trip[];
+  datedCount: number;
+  lowestPrice: number | null;
+  /** 行程夠多：收錄進 sitemap、從其他頁連過來；不夠的頁面仍可開，但不收錄。 */
+  indexable: boolean;
 };
 
 export function destinationSlug(category: string) {
@@ -66,26 +89,69 @@ export function tripDestinations(trips: Trip[], today?: number): TripDestination
     byCategory.set(category, [...(byCategory.get(category) ?? []), trip]);
   }
   return [...byCategory].map(([name, list]) => {
-    const dated = new Set(list.filter((trip) => upcomingDepartures(trip.departures, today).length > 0));
-    const ordered = [...list.filter((trip) => dated.has(trip)), ...list.filter((trip) => !dated.has(trip))];
-    const regions = new Map<string, Trip[]>();
+    const slug = destinationSlug(name);
+    const path = destinationPath(name);
+    const { ordered, datedCount, lowestPrice } = summarizeTrips(list, today);
+    const regionPages = regionDefinitions(slug).flatMap((definition): DestinationRegion[] => {
+      const regionTrips = list.filter((trip) => matchesRegion(definition, trip.region));
+      if (!regionTrips.length) return [];
+      const summary = summarizeTrips(regionTrips, today);
+      return [{
+        name: definition.name,
+        slug: definition.slug,
+        path: `${path}/${definition.slug}`,
+        title: regionTitle(definition),
+        guide: definition.guide ?? null,
+        destination: { name, slug, path },
+        trips: summary.ordered,
+        datedCount: summary.datedCount,
+        lowestPrice: summary.lowestPrice,
+        indexable: regionTrips.length >= minRegionTrips,
+      }];
+    });
+    const pageBySlug = new Map(regionPages.map((page) => [page.slug, page]));
+    const regions = new Map<string, { trips: Trip[]; page: DestinationRegion | null }>();
     for (const trip of ordered) {
-      const region = trip.region.trim() || name;
-      regions.set(region, [...(regions.get(region) ?? []), trip]);
+      const definition = primaryRegion(slug, trip.region);
+      const regionName = definition?.name ?? (trip.region.trim() || name);
+      const page = definition ? pageBySlug.get(definition.slug) : undefined;
+      const group = regions.get(regionName) ?? { trips: [], page: page?.indexable ? page : null };
+      group.trips.push(trip);
+      regions.set(regionName, group);
     }
-    const prices = list
-      .flatMap((trip) => bookableDepartures(trip.departures, today).map((departure) => priceValue(departure.price)))
-      .filter((amount): amount is number => amount !== null && amount > 0);
     return {
       name,
-      slug: destinationSlug(name),
-      path: destinationPath(name),
+      slug,
+      path,
       trips: ordered,
-      regions: [...regions].map(([region, regionTrips]) => ({ name: region, trips: regionTrips })),
-      datedCount: dated.size,
-      lowestPrice: prices.length ? Math.min(...prices) : null,
+      regions: [...regions].map(([regionName, group]) => ({ name: regionName, ...group })),
+      regionPages,
+      datedCount,
+      lowestPrice,
     };
   });
+}
+
+/** 有公布團期的行程排前面，並算出已公布團期的行程數與最低團費（已出發的團期不算）。 */
+function summarizeTrips(list: Trip[], today?: number) {
+  const dated = new Set(list.filter((trip) => upcomingDepartures(trip.departures, today).length > 0));
+  const ordered = [...list.filter((trip) => dated.has(trip)), ...list.filter((trip) => !dated.has(trip))];
+  const prices = list
+    .flatMap((trip) => bookableDepartures(trip.departures, today).map((departure) => priceValue(departure.price)))
+    .filter((amount): amount is number => amount !== null && amount > 0);
+  return { ordered, datedCount: dated.size, lowestPrice: prices.length ? Math.min(...prices) : null };
+}
+
+/** 網址上的代稱（或直接打地區名稱）找到目的地底下的地區頁。 */
+export function findDestinationRegion(destination: TripDestination, key: string) {
+  const decoded = decodePathSegment(key);
+  return destination.regionPages.find((region) => region.slug === decoded) ?? destination.regionPages.find((region) => region.name === decoded);
+}
+
+/** 行程所屬地區的地區頁（行程夠多才有）：行程頁的麵包屑與「看全部」連結用。 */
+export function tripRegionPage(destinations: TripDestination[], trip: Trip) {
+  const destination = destinations.find((item) => item.name === trip.badge?.trim());
+  return destination?.regions.find((region) => region.trips.includes(trip))?.page ?? null;
 }
 
 /** 網址片段解碼；編碼不完整就照原樣回傳（比對不到會是 404）。 */
@@ -105,15 +171,24 @@ export function findTripDestination(destinations: TripDestination[], key: string
 
 /** 頁面開頭的介紹，也拿來當搜尋結果的描述：只寫資料算得出來的事實。 */
 export function destinationIntro(destination: TripDestination) {
-  const { name, trips, regions, datedCount, lowestPrice } = destination;
+  const { name, trips, regions } = destination;
   const places = regions.map((region) => region.name).filter((region) => region !== name);
   const coverage = places.length > 1 ? `，涵蓋${places.slice(0, 6).join("、")}${places.length > 6 ? "等地" : ""}` : "";
+  return `找到了旅行社目前有 ${trips.length} 個${name}行程${coverage}。${datedSentence(destination)}。`;
+}
+
+/** 地區頁開頭的介紹：一樣只寫資料算得出來的事實。 */
+export function regionIntro(region: DestinationRegion) {
+  return `找到了旅行社目前有 ${region.trips.length} 個${region.name}行程。${datedSentence(region)}。`;
+}
+
+function datedSentence({ trips, datedCount, lowestPrice }: { trips: Trip[]; datedCount: number; lowestPrice: number | null }) {
   const dated =
     datedCount > 0
       ? `${datedCount === trips.length ? "全部" : `其中 ${datedCount} 個`}已公布出發日期${lowestPrice ? `，團費 NT$${lowestPrice.toLocaleString("en-US")} 起` : ""}`
       : "";
   const enquiry = datedCount < trips.length ? `${datedCount > 0 ? "其餘" : ""}行程的團期與報價可直接問 Yui` : "";
-  return `找到了旅行社目前有 ${trips.length} 個${name}行程${coverage}。${[dated, enquiry].filter(Boolean).join("；")}。`;
+  return [dated, enquiry].filter(Boolean).join("；");
 }
 
 /**
