@@ -183,6 +183,6 @@ export function TravelFinder({ trips, lineUrl, today }: { trips: Trip[]; lineUrl
       {selected.length > 0 && <section className="finder-comparison"><p className="finder-kicker">MY TRAVEL SHORTLIST</p><h3>放在一起，看看更喜歡哪一個。</h3><p>已收藏 {selected.length} / 3。日期、航空、住宿和價格各自列在卡片上。不同價格基準不直接比高低。</p><div className="finder-shortlist">{selected.map(({ candidate }) => card(candidate, true))}</div></section>}
       <div className="finder-footer"><span>{selected.length ? `♡ 已收藏 ${selected.length} 個版本` : "還沒選到也沒關係，Yui 可以幫忙。"}</span><button type="button" className="button" onClick={() => navigate("contact")}>帶著想法，找 Yui 聊聊 →</button></div>
     </>}
-    <div hidden={stage !== "contact"}><button type="button" className="button button-secondary" onClick={() => navigate("results")}>← 返回我的清單</button><p>先確認以下旅行想法，再留下方便聯絡的方式。</p><ContactForm lineUrl={lineUrl} contextMessage={summary} initialMessage="請 Yui 依上述需求協助確認行程。" /></div>
+    <div className="finder-contact" hidden={stage !== "contact"}><button type="button" className="button button-secondary" onClick={() => navigate("results")}>← 返回我的清單</button><p>先確認以下旅行想法，再留下方便聯絡的方式。</p><ContactForm lineUrl={lineUrl} contextMessage={summary} initialMessage="請 Yui 依上述需求協助確認行程。" /></div>
   </div>;
 }

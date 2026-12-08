@@ -533,7 +533,12 @@ html[data-intro="skip"] .fh-intro { display: none; }
 .finder-shell .finder-intro { max-width: none; padding: 0; }
 .finder-shell .finder-intro h1 { font-size: clamp(2.4rem, 1rem + 4.4vw, 5.2rem); margin: 22px 0 0; }
 .finder-shell, .contact-shell, .board-shell, .dates-shell { max-width: calc(var(--f-max) + var(--f-gutter) * 2); }
-.contact-card, .finder-shell > :not(.site-header):not(.finder-intro):not(.skip-link) { max-width: 980px; }
+/* 幫我找旅行用滿內容寬度（和標題、頁首對齊），只有表單欄位與聯絡表單維持 980px，輸入框才不會拉得太長。 */
+.contact-card, .finder-shell > .finder-empty, .finder-shell .field-grid, .finder-contact { max-width: 980px; }
+@media (min-width: 1280px) {
+  .finder-shell .finder-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .finder-shell .finder-results { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
 .board-head { margin-bottom: clamp(32px, 4vw, 56px); }
 .public-page .dates-card { border: 0; padding-top: 0; }
 .public-page > .fh-wrap { padding-inline: 0; }
