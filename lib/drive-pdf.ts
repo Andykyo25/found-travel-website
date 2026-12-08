@@ -25,6 +25,8 @@ export type DriveFile = {
   modified: string;
   size?: number;
   sha256?: string;
+  /** 所在的資料夾這次讀不到、沿用上次清單時，從什麼時候開始讀不到（ISO）。 */
+  heldSince?: string;
 };
 
 /** 業務手動指定：方案（drivePlanKey）→ Drive 檔案編號；"none" 代表這個方案的 PDF 不要跟 Drive 連動。 */
@@ -77,6 +79,8 @@ export type DrivePdfState = {
   error?: string;
   errorAt?: string;
   fingerprintImpact?: { reviewedBefore: number; reviewedAfter: number; clearedByHash: number; formerlyMissing: number };
+  /** 這次讀不到、先沿用上次檔案清單的資料夾（見 holdVanishedFolders）。 */
+  heldFolders?: HeldFolder[];
   plans: Record<string, DrivePlanState>;
 };
 
@@ -113,6 +117,53 @@ export function flattenDriveTree(root: unknown): DriveFile[] {
   };
   walk(root as TreeNode, 0);
   return files;
+}
+
+/**
+ * 比對資料夾路徑用：全形半形、空白都不計。
+ * 業務系統曾把「01.國  旅」（兩個半形空白）改成「01.國　旅」（一個全形空白），裡面的檔都沒變。
+ */
+export function drivePathKey(path: string) {
+  return path.normalize("NFKC").replace(/\s+/g, "");
+}
+
+const rootKey = (file: DriveFile) => drivePathKey(file.path.split(" > ")[0] ?? "");
+
+/** 讀不到的資料夾最多沿用上次的清單這麼多天；之後就當成真的拿掉了，方案改標「Drive 上沒有」。 */
+export const driveHoldDays = 7;
+
+export type HeldFolder = {
+  /** 上次讀到時的資料夾名稱。 */
+  root: string;
+  /** 從什麼時候開始讀不到（ISO）。 */
+  since: string;
+  /** 沿用的檔案數。 */
+  files: number;
+};
+
+/**
+ * 一整個資料夾突然讀不到檔案，多半是業務系統那邊出狀況，不是真的全刪了。
+ * 這種資料夾沿用上次的檔案清單：方案照舊，不會被標成「Drive 上沒有」；其他資料夾照常同步。
+ * 上次有 5 個以上檔、這次同名資料夾（全形半形、空白不計）不見、原本的檔也都不在別處，才算讀不到。
+ * 連續讀不到超過 driveHoldDays 天就不再沿用。
+ */
+export function holdVanishedFolders(files: DriveFile[], previous: DriveFile[] | undefined, now: string) {
+  const held: HeldFolder[] = [];
+  if (!previous?.length) return { files, held };
+  const roots = new Set(files.map(rootKey));
+  const ids = new Set(files.map((file) => file.id));
+  const before = new Map<string, DriveFile[]>();
+  for (const file of previous) before.set(rootKey(file), [...(before.get(rootKey(file)) ?? []), file]);
+  const oldest = Date.parse(now) - driveHoldDays * 24 * 60 * 60_000;
+  const kept: DriveFile[] = [];
+  for (const [root, group] of before) {
+    if (group.length < 5 || roots.has(root) || group.some((file) => ids.has(file.id))) continue;
+    const since = group.reduce((first, file) => (file.heldSince && file.heldSince < first ? file.heldSince : first), now);
+    if (Date.parse(since) < oldest) continue;
+    kept.push(...group.map((file) => ({ ...file, heldSince: since })));
+    held.push({ root: group[0].path.split(" > ")[0] ?? "", since, files: group.length });
+  }
+  return { files: kept.length ? [...files, ...kept] : files, held };
 }
 
 /** 比對檔名用：全形半形、空白、副檔名、大小寫都不計。 */
@@ -320,7 +371,8 @@ export function suggestDriveFile(filename: string, files: DriveFile[]): DriveFil
  */
 export function findReplacement(previous: Pick<DrivePlanState, "driveName" | "drivePath">, files: DriveFile[]) {
   const key = driveNameKey(previous.driveName);
-  const found = files.filter((file) => file.path === previous.drivePath && driveNameKey(file.name) === key);
+  const folder = drivePathKey(previous.drivePath);
+  const found = files.filter((file) => drivePathKey(file.path) === folder && driveNameKey(file.name) === key);
   return found.length === 1 ? found[0] : null;
 }
 

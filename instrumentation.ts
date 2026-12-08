@@ -37,7 +37,12 @@ export async function register() {
       const syncPdfs = () =>
         import("./lib/drive-pdf-sync")
           .then(({ syncDrivePdfs }) => syncDrivePdfs())
-          .then((result) => console.log(`Drive PDF sync: ${result.replaced} replaced, ${result.problems} need attention`))
+          .then((result) =>
+            console.log(
+              `Drive PDF sync: ${result.replaced} replaced, ${result.problems} need attention` +
+                (result.heldFolders.length ? `, kept last list for unreadable folders: ${result.heldFolders.join(", ")}` : ""),
+            ),
+          )
           .catch((error) => console.error("Drive PDF sync failed", error));
       const sync = () =>
         void syncTourFeed()

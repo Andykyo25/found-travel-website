@@ -12,6 +12,7 @@ import {
   findReplacement,
   drivePlanStatus,
   flattenDriveTree,
+  holdVanishedFolders,
   isDraftPath,
   isDriveFileId,
   resolveBySiblings,
@@ -105,8 +106,6 @@ async function eachLimit<T>(items: T[], limit: number, run: (item: T) => Promise
   );
 }
 
-const rootOf = (file: DriveFile) => file.path.split(" > ")[0] ?? "";
-
 /** 讀全部動態檔的行程資料夾。MSC 與麗星輪共用一個資料夾，同一個檔只留一份。 */
 async function fetchDriveFiles(): Promise<DriveFile[]> {
   const session = await openFeedSession();
@@ -119,18 +118,12 @@ async function fetchDriveFiles(): Promise<DriveFile[]> {
 }
 
 /**
- * 一整個資料夾突然讀不到檔案，多半是業務系統那邊出狀況，不是真的全刪了。
- * 這時候停下來，不要把那些方案都標成「Drive 上找不到」。
+ * 一個 PDF 都沒讀到就停下來，沿用上次的結果。
+ * 只有某幾個資料夾讀不到時，那幾個沿用上次的清單，其他照常同步（規則見 holdVanishedFolders）。
  */
-function checkNothingVanished(files: DriveFile[], previous: DriveFile[] | undefined) {
+function withHeldFolders(files: DriveFile[], previous: DriveFile[] | undefined, now: string) {
   if (files.length === 0) throw new TourFeedError("讀取行程資料夾：一個 PDF 都沒有讀到");
-  if (!previous) return;
-  const now = new Set(files.map(rootOf));
-  const before = new Map<string, number>();
-  for (const file of previous) before.set(rootOf(file), (before.get(rootOf(file)) ?? 0) + 1);
-  for (const [root, count] of before) {
-    if (count >= 5 && !now.has(root)) throw new TourFeedError(`讀取行程資料夾：「${root}」整個讀不到檔案`);
-  }
+  return holdVanishedFolders(files, previous, now);
 }
 
 type PlanJob = { trip: Trip; plan: TripPlan; key: string; contentKey: string };
@@ -406,8 +399,8 @@ export async function previewDriveFingerprintImpact() {
   if (!state || !cached) throw new TourFeedError("沒有上次同步的紀錄或 Drive 清單可供比較");
   const groups = planJobs(content.trips, links).map((tripJobs) => tripJobs.filter((job) => state.plans[job.key]?.baseUrl === job.plan.documentUrl && !links[job.key]));
   const jobs = groups.flat();
-  const files = isTourFeedConfigured() ? await fetchDriveFiles() : cached.files.map((file) => ({ ...file }));
-  checkNothingVanished(files, cached.files);
+  const fetched = isTourFeedConfigured() ? await fetchDriveFiles() : cached.files.map((file) => ({ ...file }));
+  const { files, held } = withHeldFolders(fetched, cached.files, new Date().toISOString());
   const byId = new Map(files.map((file) => [file.id, file]));
   const site = await prepareFingerprints(jobs, files, cached.files, state, links);
   const info = infoReader();
@@ -423,10 +416,10 @@ export async function previewDriveFingerprintImpact() {
     }
   });
   return { baseline: state.syncedAt, catalogue: isTourFeedConfigured() ? "live" : cached.fetchedAt, compared: jobs.length,
-    ...fingerprintImpact(jobs, state, projected, links, verified) };
+    heldFolders: held.map((folder) => folder.root), ...fingerprintImpact(jobs, state, projected, links, verified) };
 }
 
-export type DrivePdfSyncResult = { syncedAt: string; plans: number; replaced: number; problems: number };
+export type DrivePdfSyncResult = { syncedAt: string; plans: number; replaced: number; problems: number; heldFolders: string[] };
 
 // 同步與後台的「改用 Drive 版本」都會改同一份紀錄，同一時間只做一件事。
 // 排程（instrumentation）和後台頁面是分開打包的，各有一份這個模組；
@@ -450,10 +443,9 @@ async function runSync(): Promise<DrivePdfSyncResult> {
   if (!isRailwayStorageConfigured()) throw new TourFeedError("檔案儲存空間尚未啟用");
   const { state: previous, links } = await readDrivePdfStateFresh();
   try {
-    const files = await fetchDriveFiles();
     const cached = (await readDriveFiles())?.files;
-    checkNothingVanished(files, cached);
     const now = new Date().toISOString();
+    const { files, held } = withHeldFolders(await fetchDriveFiles(), cached, now);
 
     const { content } = await getSiteContentWithMeta();
     const byId = new Map(files.map((file) => [file.id, file]));
@@ -475,6 +467,7 @@ async function runSync(): Promise<DrivePdfSyncResult> {
     });
     const state: DrivePdfState = { syncedAt: now, plans };
     if (previous) state.fingerprintImpact = fingerprintImpact(jobs, previous, state, links, verified);
+    if (held.length) state.heldFolders = held;
     await saveDrivePdfState(state);
     const entries = Object.values(plans);
     return {
@@ -482,6 +475,7 @@ async function runSync(): Promise<DrivePdfSyncResult> {
       plans: entries.length,
       replaced: entries.filter((entry) => entry.replacedAt === now).length,
       problems: entries.filter((entry) => entry.problem).length,
+      heldFolders: held.map((folder) => folder.root),
     };
   } catch (error) {
     // 記下失敗原因給後台看；上一次的結果照常套用。

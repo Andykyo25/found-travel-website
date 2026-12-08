@@ -2,7 +2,7 @@ import { StudioHeader } from "@/app/components/StudioHeader";
 import { DrivePdfPanel, type DrivePdfRow } from "@/app/components/DrivePdfPanel";
 import { getSiteContentWithMeta } from "@/lib/site-content";
 import { requireStudioUser } from "@/lib/studio-auth";
-import { drivePlanKey, drivePlanStatus, suggestDriveFile, type DrivePdfLinks } from "@/lib/drive-pdf";
+import { driveHoldDays, drivePlanKey, drivePlanStatus, suggestDriveFile, type DrivePdfLinks } from "@/lib/drive-pdf";
 import { readDriveFiles, readDrivePdfStateFresh } from "@/lib/drive-pdf-store";
 import { isDrivePdfSyncRunning } from "@/lib/drive-pdf-sync";
 import { isTourFeedConfigured } from "@/lib/tour-feed-sync";
@@ -81,6 +81,10 @@ export default async function StudioPdfSyncPage() {
             running={isDrivePdfSyncRunning()}
             syncedAt={state?.syncedAt || null}
             error={state?.error ? { text: state.error, at: state.errorAt ?? "" } : null}
+            held={(state?.heldFolders ?? []).map((folder) => ({
+              ...folder,
+              until: new Date(Date.parse(folder.since) + driveHoldDays * 24 * 60 * 60_000).toISOString(),
+            }))}
             rows={rows}
             files={files.map(({ id, name, path, modified }) => ({ id, name, path, modified }))}
           />
