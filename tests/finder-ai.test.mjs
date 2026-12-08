@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { finderAiMaxTrips, finderAiPrompt, finderWish, parseFinderAiOutput, parseFinderNeeds, shouldAskFinderAi, spreadPicks } from "../lib/finder-ai.ts";
+import { finderAiKey, finderAiMaxTrips, finderAiPrompt, finderWish, parseFinderAiOutput, parseFinderNeeds, shouldAskFinderAi, spreadPicks } from "../lib/finder-ai.ts";
 import { emptyNeeds, findTravel, needsSummary } from "../lib/travel-finder.ts";
 
 const today = Date.UTC(2026, 8, 10);
@@ -10,26 +10,48 @@ function trip(id, extra = {}) {
 }
 const candidatesOf = (trips, needs) => { const r = findTravel(trips, needs, today); return [...r.candidates, ...r.pendingCandidates, ...r.openCandidates]; };
 
-test("AI is asked for any candidates with a wish, and only for more than three without one", () => {
-  assert.equal(shouldAskFinderAi({ ...emptyNeeds, details: "帶長輩" }, 0), false);
-  assert.equal(shouldAskFinderAi({ ...emptyNeeds, details: "帶長輩" }, 1), true);
-  // 沒寫心願：候選 3 個以內下面的清單已全部列出，不必問。
+test("AI is asked for any candidates with a wish or a chosen style, and only for more than three otherwise", () => {
+  for (const patch of [{ details: "帶長輩" }, { companion: "kids" }, { styles: ["food"] }]) {
+    assert.equal(shouldAskFinderAi({ ...emptyNeeds, ...patch }, 0), false);
+    assert.equal(shouldAskFinderAi({ ...emptyNeeds, ...patch }, 1), true);
+  }
+  // 什麼都沒選：候選 3 個以內下面的清單已全部列出，不必問。
   assert.equal(shouldAskFinderAi({ ...emptyNeeds, details: "  " }, 3), false);
   assert.equal(shouldAskFinderAi({ ...emptyNeeds, details: "  " }, 4), true);
-  // 客製的住宿交通需求也算心願；其他服務不看這個欄位。
-  assert.equal(finderWish({ ...emptyNeeds, service: "custom", stayTransport: "需要包車" }), "需要包車");
-  assert.equal(finderWish({ ...emptyNeeds, service: "group", stayTransport: "需要包車" }), "");
+  assert.equal(finderWish({ ...emptyNeeds, details: "  想看雪 " }), "想看雪");
 });
 
-test("request needs accept known fields only and reject bad shapes", () => {
-  const ok = parseFinderNeeds({ needs: { ...emptyNeeds, details: "想泡溫泉", extra: "ignored" } });
-  assert.equal(ok?.details, "想泡溫泉");
-  assert.equal("extra" in ok, false);
-  assert.equal(parseFinderNeeds({ needs: { ...emptyNeeds, service: "vip" } }), null);
-  assert.equal(parseFinderNeeds({ needs: { ...emptyNeeds, details: "字".repeat(601) } }), null);
-  assert.equal(parseFinderNeeds({ needs: { ...emptyNeeds, budget: 30000 } }), null);
-  assert.equal(parseFinderNeeds({ needs: { ...emptyNeeds, start: "2026-10-01", end: "2026-09-01" } }), null);
+test("request needs accept known fields and listed options only, and reject bad shapes", () => {
+  const ok = parseFinderNeeds({ needs: { ...emptyNeeds, details: "想泡溫泉", companion: "elders", styles: ["onsen", "food"], months: ["2026-12"], extra: "ignored" } });
+  assert.deepEqual(ok, { ...emptyNeeds, details: "想泡溫泉", companion: "elders", styles: ["onsen", "food"], months: ["2026-12"] });
+  // 旅行方式與人數不送給 AI：送來了也不收。
+  assert.deepEqual(parseFinderNeeds({ needs: { ...emptyNeeds, service: "custom", people: "8" } }), emptyNeeds);
+  assert.deepEqual(parseFinderNeeds({ needs: {} }), emptyNeeds);
+  for (const bad of [
+    { details: "字".repeat(601) }, { budget: 30000 }, { budget: "-1" },
+    { companion: "vip" }, { companion: 1 },
+    { styles: ["onsen", "food", "snow", "nature"] }, { styles: ["onsen", "onsen"] }, { styles: ["spa"] }, { styles: "onsen" },
+    { months: ["2026-13"] }, { months: "2026-12" }, { months: Array.from({ length: 13 }, (_, i) => `2027-${String((i % 12) + 1).padStart(2, "0")}`) },
+  ]) assert.equal(parseFinderNeeds({ needs: { ...emptyNeeds, ...bad } }), null, JSON.stringify(bad));
   assert.equal(parseFinderNeeds(null), null);
+});
+
+test("changing the travel style or head count at the contact step keeps the AI result", () => {
+  const needs = { ...emptyNeeds, destination: "日本", styles: ["snow"] };
+  assert.equal(finderAiKey({ ...needs, service: "custom", people: "12" }), finderAiKey(needs));
+  assert.notEqual(finderAiKey({ ...needs, styles: ["food"] }), finderAiKey(needs));
+});
+
+test("prompt lists the companion, styles and months in words", () => {
+  const needs = { ...emptyNeeds, companion: "elders", styles: ["onsen", "relaxed"], months: ["2026-11", "2026-10"] };
+  const prompt = finderAiPrompt(needs, candidatesOf([trip("t1")], needs), [trip("t1")]);
+  assert.match(prompt.text, /和誰去：帶長輩/);
+  assert.match(prompt.text, /想要的旅行：泡溫泉、輕鬆不趕/);
+  assert.match(prompt.text, /可出發月份：2026 年 10 月、2026 年 11 月/);
+  assert.doesNotMatch(prompt.text, /旅行方式|同行人數/);
+  const blank = finderAiPrompt(emptyNeeds, candidatesOf([trip("t1")], emptyNeeds), [trip("t1")]);
+  assert.match(blank.text, /和誰去：沒選/);
+  assert.match(blank.text, /可出發月份：還沒決定/);
 });
 
 test("prompt lists candidate keys with full trip facts and fences the wish", () => {
@@ -50,7 +72,7 @@ test("prompt without a wish asks for three picks from the answers and keeps the 
   const needs = { ...emptyNeeds, destination: "日本", airport: "桃園" };
   const prompt = finderAiPrompt(needs, candidatesOf(trips, needs), trips);
   assert.doesNotMatch(prompt.text, /<wish>/);
-  assert.match(prompt.text, /旅客沒有寫心願，請依上面的回答挑 5 個/);
+  assert.match(prompt.text, /旅客沒有另外寫心願，請依上面的回答挑 5 個/);
   assert.match(prompt.text, /目的地：日本/);
   assert.match(prompt.text, /出發機場：桃園/);
   assert.equal(prompt.tripCount, finderAiMaxTrips);
@@ -87,6 +109,17 @@ test("too many trips are narrowed by overlap with the wish", () => {
   assert.equal(prompt.tripCount, finderAiMaxTrips);
   assert.equal(prompt.keys.get("V1"), "t45/p");
   assert.match(prompt.text.split("### 行程 1：")[1], /^行程t45/);
+});
+
+test("without a wish, trips matching the chosen style go first, still taken in turns by country", () => {
+  const japan = Array.from({ length: finderAiMaxTrips + 5 }, (_, i) => trip(`jp${i}`));
+  const onsen = trip("jp-onsen", { summary: "住一晚露天溫泉旅館" });
+  const koreaOnsen = trip("kr-onsen", { badge: "韓國", region: "首爾", summary: "汗蒸幕與溫泉" });
+  const all = [...japan, onsen, koreaOnsen];
+  const needs = { ...emptyNeeds, styles: ["onsen"] };
+  const prompt = finderAiPrompt(needs, candidatesOf(all, needs), all);
+  assert.equal(prompt.tripCount, finderAiMaxTrips);
+  assert.deepEqual([...prompt.keys.values()].slice(0, 3), ["jp-onsen/p", "kr-onsen/p", "jp0/p"]);
 });
 
 test("AI output keeps only known, unique keys and at most three picks", () => {
@@ -132,7 +165,7 @@ test("contact summary carries the AI reading and picks, marked as reference only
   const summary = needsSummary(needs, [], { understanding: "帶長輩同行", picks: [{ candidate, reason: "步調輕鬆" }] });
   assert.match(summary, /AI 小幫手判讀（僅供參考）：帶長輩同行/);
   assert.match(summary, /行程t1｜測試航空｜經典版 \[t1\/p\]：步調輕鬆/);
-  assert.doesNotMatch(needsSummary(needs, []), /AI/);
+  assert.doesNotMatch(needsSummary(needs, []), /AI 小幫手|AI 推薦/);
   // 沒寫心願時沒有判讀，只附推薦。
   const noWish = needsSummary(emptyNeeds, [], { understanding: "", picks: [{ candidate, reason: "雪景" }] });
   assert.doesNotMatch(noWish, /AI 小幫手判讀/);

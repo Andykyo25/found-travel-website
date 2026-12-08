@@ -155,7 +155,7 @@ export default async function DestinationPage({ params }: PageProps) {
               LINE 找 Yui 聊旅行 <span aria-hidden="true">↗</span>
             </a>
             <Link className="button button-secondary" href="/find-trip">
-              幫我找旅行 <span aria-hidden="true">→</span>
+              AI 幫我找旅行 <span aria-hidden="true">→</span>
             </Link>
           </div>
         </section>

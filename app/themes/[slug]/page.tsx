@@ -220,7 +220,7 @@ export default async function ThemePage({ params }: PageProps) {
             </a>
             {theme.kind === "trips" ? (
               <Link className="button button-secondary" href="/find-trip">
-                幫我找旅行 <span aria-hidden="true">→</span>
+                AI 幫我找旅行 <span aria-hidden="true">→</span>
               </Link>
             ) : null}
           </div>

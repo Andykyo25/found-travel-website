@@ -12,16 +12,17 @@ function search(needs = {}, trip = structuredClone(base)) { return findTravel([t
 const cases = [
   ["past departures excluded, today included", {}, t => t, 1, ["a", "b"]],
   ["unpublished document excluded", {}, t => { t.plans[0].documentUrl = ""; return t; }, 0],
-  ["unrestricted group discovery does not require manual service tags", {}, t => { delete t.plans[0].serviceType; return t; }, 1],
-  ["custom service does not match group", { service: "custom" }, t => t, 0],
-  ["partial service does not match group", { service: "partial" }, t => t, 0],
+  ["unrestricted discovery does not require manual service tags", {}, t => { delete t.plans[0].serviceType; return t; }, 1],
+  // 旅行方式在聯絡步驟才問，交給 Yui 參考，不篩行程。
+  ["custom service chosen at contact does not filter trips", { service: "custom" }, t => t, 1, ["a", "b"]],
+  ["partial service chosen at contact does not filter trips", { service: "partial" }, t => t, 1, ["a", "b"]],
   ["undecided can browse unknown service", { service: "undecided" }, t => { delete t.plans[0].serviceType; return t; }, 1],
   ["destination mismatch excluded", { destination: "韓國" }, t => t, 0],
-  ["airport mismatch excluded", { airport: "高雄" }, t => t, 0],
-  ["unknown airport excluded when required", { airport: "桃園" }, t => { delete t.plans[0].departureAirport; return t; }, 0],
-  ["upper date boundary inclusive", { end: "2026-09-10" }, t => t, 1, ["a"]],
-  ["lower date boundary inclusive", { start: "2026-10-10" }, t => t, 1, ["b"]],
-  ["no dates in range yields no candidate", { start: "2027-01-01" }, t => t, 0],
+  ["another airport is never a confirmed match", { airport: "高雄" }, t => t, 0],
+  ["unknown airport is never a confirmed match", { airport: "桃園" }, t => { delete t.plans[0].departureAirport; return t; }, 0],
+  ["a chosen month keeps only its departures", { months: ["2026-10"] }, t => t, 1, ["b"]],
+  ["several months can be chosen", { months: ["2026-10", "2026-09"] }, t => t, 1, ["a", "b"]],
+  ["no departures in the chosen months yields no candidate", { months: ["2027-01"] }, t => t, 0],
   ["version selected dates respected", {}, t => { t.plans[0].departureMode = "selected"; t.plans[0].departureIds = ["b"]; return t; }, 1, ["b"]],
   ["budget filters individual departures", { budget: "30000" }, t => t, 1, ["a"]],
   ["room pricing excluded from person budget", { budget: "50000" }, t => { t.plans[0].priceBasis = "room"; return t; }, 0],
@@ -45,9 +46,12 @@ test("same-day airline versions remain distinct and summary preserves raw text a
   assert.match(summary, /2026-10-10/); assert.match(summary, /需要輪椅，請人工確認/); assert.match(summary, /40,000/);
 });
 test("invalid needs return explicit validation and no misleading recommendations", () => {
-  for (const patch of [{ start: "2026-10-01", end: "2026-09-01" }, { people: "1.5" }, { budget: "-1" }, { start: "invalid" }]) {
+  for (const patch of [{ months: ["2026-13"] }, { months: ["2026/10"] }, { budget: "-1" }, { budget: "3萬" }]) {
     assert.ok(validateNeeds({ ...emptyNeeds, ...patch })); assert.equal(search(patch).candidates.length, 0);
   }
+  // 人數在聯絡步驟才填，填錯要提示，但不能讓已列出的行程消失。
+  assert.ok(validateNeeds({ ...emptyNeeds, people: "1.5" }));
+  assert.equal(search({ people: "1.5" }).candidates.length, 1);
 });
 test("editor metadata round trips without inventing legacy facts", () => {
   const normalized = normalizeSiteContent({ trips: [base] });
@@ -61,12 +65,21 @@ test("contact summary is preserved and length is validated", () => {
   assert.equal(parseContactRequestInput(input).request.message.length, 4500);
   assert.equal(parseContactRequestInput({ ...input, message: "測".repeat(6001) }).ok, false);
 });
-test("service-specific fields are preserved only for the selected service", () => {
-  const partial = { ...emptyNeeds, service: "partial", returnDate: "2027-02-08", luggage: "需要托運行李", stayTransport: "舊的客製需求" };
-  const summary = needsSummary(partial, []);
-  assert.match(summary, /回程日期：2027-02-08/); assert.match(summary, /需要托運行李/); assert.doesNotMatch(summary, /舊的客製需求/);
-  assert.ok(validateNeeds({ ...partial, start: "2027-02-10" }));
-  assert.match(needsSummary({ ...partial, service: "custom" }, []), /舊的客製需求/);
+test("the summary for Yui lists every answer in words", () => {
+  const needs = { ...emptyNeeds, service: "custom", destination: "日本", companion: "elders", styles: ["onsen", "relaxed"], months: ["2027-01", "2026-12"], people: "6", details: "媽媽膝蓋不好" };
+  const summary = needsSummary(needs, []);
+  for (const line of ["旅行方式：自組／客製團", "目的地／航點：日本", "同行：帶長輩", "想要的旅行：泡溫泉、輕鬆不趕", "可出發月份：2026 年 12 月、2027 年 1 月", "同行人數：6", "原始補充需求：媽媽膝蓋不好"]) assert.match(summary, new RegExp(line));
+  const empty = needsSummary(emptyNeeds, []);
+  for (const line of ["旅行方式：還沒決定／其他需求", "同行：未選", "想要的旅行：未選", "可出發月份：尚未決定"]) assert.match(empty, new RegExp(line));
+  // 不在清單裡的選項不會變成文字。
+  assert.match(needsSummary({ ...emptyNeeds, companion: "vip", styles: ["spa"] }, []), /同行：未選\n想要的旅行：未選/);
+});
+test("month options start this month and label the year where it changes", async () => {
+  const { monthOptions } = await import("../lib/travel-finder.ts");
+  const options = monthOptions(Date.UTC(2026, 10, 20));
+  assert.equal(options.length, 12);
+  assert.deepEqual(options.slice(0, 3), [{ value: "2026-11", label: "2026 年 11 月" }, { value: "2026-12", label: "12 月" }, { value: "2027-01", label: "2027 年 1 月" }]);
+  assert.equal(options[11].value, "2027-10");
 });
 test("storage failure is propagated instead of reporting a saved request", async t => {
   t.mock.property(process, "env", { ...process.env, BUCKET_NAME: "test", BUCKET_ENDPOINT: "https://example.invalid", BUCKET_ACCESS_KEY_ID: "test", BUCKET_SECRET_ACCESS_KEY: "test" });
@@ -111,9 +124,22 @@ test("untagged plans remain discoverable separately without pretending to match"
   assert.doesNotMatch(needsSummary({ ...emptyNeeds, budget: "50000" }, [{ candidate: c, departureId: "a" }]), /待確認|；/);
 });
 test("known mismatches never enter the pending list", () => {
-  for (const needs of [{ airport: "高雄" }, { destination: "韓國" }, { budget: "1000" }, { start: "2028-01-01" }, { service: "partial" }]) {
+  for (const needs of [{ destination: "韓國" }, { budget: "1000" }, { months: ["2028-01"] }]) {
     const result = search(needs); assert.equal(result.candidates.length + result.pendingCandidates.length, 0);
   }
+});
+test("the airport is a preference: other airports stay for confirmation only when the trip has no version from it", () => {
+  // 行程只有桃園出發：選高雄時照列，標明要確認，不算符合。
+  const only = search({ airport: "高雄" });
+  assert.equal(only.candidates.length, 0);
+  assert.deepEqual(only.pendingCandidates.map(c => c.unconfirmed), [["這個行程從桃園出發，能否從高雄出發待確認"]]);
+  assert.doesNotMatch(only.pendingCandidates[0].reasons.join(" "), /出發機場/);
+  // 行程有高雄出發的版本：只列那個版本，桃園版本不列。
+  const trip = structuredClone(base); trip.plans.push({ ...trip.plans[0], id: "kh", departureAirport: "高雄" });
+  const both = search({ airport: "高雄" }, trip);
+  assert.deepEqual(both.candidates.map(c => c.plan.id), ["kh"]);
+  assert.equal(both.pendingCandidates.length, 0);
+  assert.equal(both.excluded.airport, 1);
 });
 test("airport mentions and conflicting origins do not fabricate a departure airport", () => {
   for (const flight of ["到桃園接機", "桃園出發，高雄出發", "TPE-NRT / NRT-TPE", "桃園出發／高雄出發", "出發機場：桃園或高雄"]) {
@@ -157,8 +183,12 @@ test("trips without published dates are offered separately for enquiry", () => {
   assert.match(c.pending.join(" "), /團期尚未公布/);
   assert.match(needsSummary(emptyNeeds, [{ candidate: c, departureId: "" }]), /出發日：團期尚未公布/);
 });
-test("a requested date range never matches a trip without dates", () => {
-  for (const needs of [{ start: "2026-10-01" }, { end: "2027-01-01" }]) assert.equal(search(needs, undated()).openCandidates.length, 0);
+test("trips without published dates stay listed whatever months are chosen", () => {
+  for (const months of [["2026-10"], ["2027-01", "2027-02"]]) {
+    const result = search({ months }, undated());
+    assert.equal(result.openCandidates.length, 1);
+    assert.match(result.openCandidates[0].pending.join(" "), /團期尚未公布/);
+  }
 });
 test("past-only departures count as no published dates", () => {
   const trip = structuredClone(base); trip.departures = [trip.departures[0]];
@@ -178,6 +208,9 @@ test("undated trips show one card per trip and prefer a version that needs no co
   const taoyuan = search({ airport: "桃園" }, trip).openCandidates;
   assert.equal(taoyuan.length, 1); assert.equal(taoyuan[0].plan.id, "t"); assert.equal(taoyuan[0].moreVersions, 1);
   assert.equal(taoyuan[0].needsConfirmation, false);
+  // 沒有一個版本從台中出發：整個行程照列，標明要確認。
+  const taichung = search({ airport: "台中" }, trip).openCandidates;
+  assert.equal(taichung.length, 1); assert.equal(taichung[0].moreVersions, 2); assert.equal(taichung[0].needsConfirmation, true);
 });
 test("budget on undated trips: over is excluded, unreadable is flagged, within is confirmed", () => {
   const priced = price => { const trip = undated(); trip.price = price; return search({ budget: "30000" }, trip).openCandidates; };
@@ -207,21 +240,19 @@ test("free-text regions fall into the expected groups", () => {
 test("destination options list only what can be found, with trip counts", () => {
   const trip = (id, region, patch = {}) => ({ ...structuredClone(base), id, region, ...patch });
   const trips = [trip("a", "東京"), trip("b", "東京", { departures: [] }), trip("c", "北海道"), trip("d", "首爾"), trip("e", "峴港", { plans: [{ ...base.plans[0], documentUrl: "" }] })];
-  assert.deepEqual(destinationOptions(trips, "group", today), [
+  assert.deepEqual(destinationOptions(trips, today), [
     { group: "日本", count: 3, regions: [{ name: "東京", count: 2 }, { name: "北海道", count: 1 }] },
     { group: "韓國", count: 1, regions: [{ name: "首爾", count: 1 }] },
   ]);
-  assert.deepEqual(destinationOptions(trips, "custom", today), []);
 });
 test("relaxing suggests only the conditions that would actually find trips", () => {
   const trips = [structuredClone(base)];
-  const options = relaxOptions(trips, { ...emptyNeeds, destination: "日本", start: "2028-01-01", budget: "50000" }, today);
-  assert.deepEqual(options.map(o => [o.label, o.count]), [["不限出發日", 1]]);
-  assert.deepEqual(options[0].patch, { start: "", end: "" });
+  const options = relaxOptions(trips, { ...emptyNeeds, destination: "日本", months: ["2028-01"], budget: "50000" }, today);
+  assert.deepEqual(options.map(o => [o.label, o.count]), [["不限出發月份", 1]]);
+  assert.deepEqual(options[0].patch, { months: [] });
   // 兩個條件都擋住時，單獨放寬任何一項都不夠，才提供一次清掉。
-  const both = relaxOptions(trips, { ...emptyNeeds, destination: "韓國", start: "2028-01-01" }, today);
+  const both = relaxOptions(trips, { ...emptyNeeds, destination: "韓國", months: ["2028-01"] }, today);
   assert.deepEqual(both.map(o => [o.label, o.count]), [["清除全部條件", 1]]);
-  assert.deepEqual(relaxOptions(trips, { ...emptyNeeds, service: "custom" }, today).map(o => o.patch), [{ service: "undecided" }]);
   assert.deepEqual(relaxOptions([], { ...emptyNeeds, destination: "日本" }, today), []);
 });
 test("exact price parsing keeps starting and range prices out", () => {
@@ -240,7 +271,7 @@ test("the slim trips sent to the browser match exactly like the full ones", asyn
   const full = [dated, open];
   const slim = finderTrips(full, today);
   const outline = result => ["candidates", "pendingCandidates", "openCandidates"].map(list => result[list].map(c => [c.key, c.departures.map(d => d.id), c.reasons, c.unconfirmed, c.moreVersions]));
-  for (const needs of [{}, { airport: "高雄" }, { airport: "台中" }, { budget: "30000" }, { destination: "韓國" }, { start: "2026-10-01" }, { service: "undecided", budget: "5000" }]) {
+  for (const needs of [{}, { airport: "高雄" }, { airport: "台中" }, { budget: "30000" }, { destination: "韓國" }, { months: ["2026-10"] }, { service: "undecided", budget: "5000" }]) {
     const query = { ...emptyNeeds, ...needs };
     assert.deepEqual(outline(findTravel(slim, query, today)), outline(findTravel(full, query, today)), JSON.stringify(needs));
   }
@@ -274,6 +305,6 @@ test("finder destination groups follow the backend category before guessing from
   assert.equal(tripDestinationGroup({ badge: "季節限定", region: "火星" }), "其他");
 
   const cruise = structuredClone(base); cruise.id = "cruise"; cruise.badge = "郵輪"; cruise.region = "沖繩・石垣島";
-  const options = destinationOptions(finderTrips([cruise], today), "group", today);
+  const options = destinationOptions(finderTrips([cruise], today), today);
   assert.deepEqual(options.map((option) => option.group), ["郵輪"]);
 });

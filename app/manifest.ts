@@ -22,7 +22,7 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
     shortcuts: [
       { name: "出發團期", url: "/dates" },
-      { name: "幫我找旅行", url: "/find-trip" },
+      { name: "AI 幫我找旅行", url: "/find-trip" },
       { name: "最新消息", url: "/news" },
     ],
   };
