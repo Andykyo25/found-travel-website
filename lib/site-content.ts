@@ -799,7 +799,7 @@ export async function getSiteContent(): Promise<SiteContent> {
   }
 }
 
-// 「幫我找旅行」用：行程來源讀不到時要明講並停用配對，不拿舊行程當成最新的。
+// 「AI 幫我找旅行」用：行程來源讀不到時要明講並停用配對，不拿舊行程當成最新的。
 // 讀取正常時和其他前台頁面共用同一份記憶體內容；最近一次重讀失敗就回傳 null。
 export async function getSiteContentIfAvailable(): Promise<SiteContent | null> {
   try {

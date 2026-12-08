@@ -533,10 +533,9 @@ html[data-intro="skip"] .fh-intro { display: none; }
 .finder-shell .finder-intro { max-width: none; padding: 0; }
 .finder-shell .finder-intro h1 { font-size: clamp(2.4rem, 1rem + 4.4vw, 5.2rem); margin: 22px 0 0; }
 .finder-shell, .contact-shell, .board-shell, .dates-shell { max-width: calc(var(--f-max) + var(--f-gutter) * 2); }
-/* 幫我找旅行用滿內容寬度（和標題、頁首對齊），只有表單欄位與聯絡表單維持 980px，輸入框才不會拉得太長。 */
-.contact-card, .finder-shell > .finder-empty, .finder-shell .field-grid, .finder-contact { max-width: 980px; }
+/* AI 幫我找旅行用滿內容寬度（和標題、頁首對齊），只有表單欄位、同行卡片與聯絡表單維持 980px，才不會拉得太長。 */
+.contact-card, .finder-shell > .finder-empty, .finder-shell .field-grid, .finder-shell .finder-companions, .finder-contact { max-width: 980px; }
 @media (min-width: 1280px) {
-  .finder-shell .finder-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .finder-shell .finder-results { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .board-head { margin-bottom: clamp(32px, 4vw, 56px); }
@@ -644,9 +643,9 @@ html[data-intro="skip"] .fh-intro { display: none; }
 
 .finder-shell .finder-intro { padding-bottom: clamp(28px, 4vw, 48px); }
 .finder-shell .finder-guide strong { font-size: 18px; }
-.finder-shell .finder-guide span, .finder-shell .finder-service p, .finder-shell .finder-service small { font-size: 14.5px; line-height: 1.9; }
-.finder-shell .finder-service { transition: border-color 0.4s, background-color 0.4s; }
-.finder-shell .finder-service.selected { border-color: var(--f-ink); box-shadow: inset 0 0 0 1px var(--f-ink); }
+.finder-shell .finder-guide span, .finder-shell .finder-companion small { font-size: 14.5px; line-height: 1.9; }
+.finder-shell .finder-companion { transition: border-color 0.4s, background-color 0.4s; }
+.finder-shell .finder-companion[aria-pressed=true] { border-color: var(--f-ink); box-shadow: inset 0 0 0 1px var(--f-ink); }
 .finder-shell .finder-progress button { font-size: 14px; }
 .finder-shell .finder-progress span { font-family: var(--f-display); font-size: 22px; }
 

@@ -83,8 +83,8 @@ export async function POST(request: NextRequest) {
       const groupOf = (key: string) => { const trip = byKey.get(key)?.trip; return trip ? finderDirection(needs, trip) : key; };
       parsed = { understanding: "", picks: spreadPicks(parsed.picks, groupOf) };
     }
-    // 只記數量與用量，不記旅客寫的內容（wish 只記有沒有寫）。
-    console.info(JSON.stringify({ metric: "finder_ai", wish, trips: prompt.tripCount, candidates: candidates.length, picks: parsed?.picks.length ?? null, stop: response.stop_reason, input_tokens: response.usage.input_tokens, output_tokens: response.usage.output_tokens, ms: Date.now() - started }));
+    // 只記數量與用量，不記旅客寫的內容（wish 只記有沒有寫，prefs 記有沒有選同行對象或旅行風格）。
+    console.info(JSON.stringify({ metric: "finder_ai", wish, prefs: Boolean(needs.companion || needs.styles.length), trips: prompt.tripCount, candidates: candidates.length, picks: parsed?.picks.length ?? null, stop: response.stop_reason, input_tokens: response.usage.input_tokens, output_tokens: response.usage.output_tokens, ms: Date.now() - started }));
     if (!parsed) return NextResponse.json({ error: "暫時無法產生推薦" }, { status: 502 });
     return NextResponse.json(parsed);
   } catch (error) {

@@ -3,23 +3,26 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { recordFinderEvent } from "@/lib/finder-events";
-import { finderWish, requestFinderAi, shouldAskFinderAi, type FinderAiResult } from "@/lib/finder-ai";
+import { finderAiKey, finderWish, requestFinderAi, shouldAskFinderAi, type FinderAiResult } from "@/lib/finder-ai";
 import type { Trip } from "@/lib/site-content";
-import { basisLabels, destinationOptions, emptyNeeds, findTravel, needsSummary, relaxOptions, serviceLabels, validateNeeds, type TravelNeeds, type TravelCandidate } from "@/lib/travel-finder";
+import { basisLabels, companionLabel, companionOptions, destinationOptions, emptyNeeds, findTravel, maxStyles, monthLabel, monthOptions, needsSummary, relaxOptions, styleLabels, styleOptions, validateNeeds, type TravelNeeds, type TravelCandidate } from "@/lib/travel-finder";
 import { departureAirport, priceBasis } from "@/lib/travel-facts";
 import { publishedTripPlans, tripPlanSummary } from "@/lib/trip-plans";
 import { tripPath } from "@/lib/trip-values";
 import { ContactForm } from "./ContactForm";
 import { TravelImage } from "./TravelImage";
 
-const services = [
-  { id: "group", icon: "01", title: "跟著行程，輕鬆出發", text: "找一團喜歡的旅行，把安排交給我們。" },
-  { id: "custom", icon: "02", title: "和自己人，玩自己的", text: "親友自組、公司出遊，一起規劃專屬旅程。" },
-  { id: "partial", icon: "03", title: "只差一點，就能出發", text: "機票、機加酒或包車，補上需要的安排。" },
-  { id: "undecided", icon: "04", title: "還沒想好，找找靈感", text: "先看看有哪些選擇，不用急著決定。" },
+const questions = ["心裡有想去的地方嗎？", "這趟旅行，和誰一起去？", "想要什麼樣的旅行？", "什麼時候出發？預算抓多少？"];
+const stepLabels = ["想去哪裡", "和誰去", "旅行風格", "時間與預算"];
+const lastStep = questions.length - 1;
+const companionIcons: Record<string, string> = { solo: "🎒", couple: "💞", friends: "🎉", kids: "🧸", elders: "🍵", company: "🏢" };
+// 旅行方式在聯絡步驟才問：網站上的行程都是現成的團，配對不看這一項，交給 Yui 參考。
+const serviceChoices = [
+  { id: "group", label: "跟團，和其他旅客一起出發" },
+  { id: "custom", label: "自組包團，只有自己人" },
+  { id: "partial", label: "只要機票、機加酒或包車" },
+  { id: "undecided", label: "還沒決定" },
 ] as const;
-const questions = ["這次，想怎麼旅行？", "心裡有想去的地方嗎？", "從哪裡、什麼時候出發？", "這趟旅行，想抓多少預算？", "和誰同行？還有什麼小心願？"];
-const stepLabels = ["旅行方式", "想去的地方", "出發安排", "旅行預算", "同行與心願"];
 // 一次列出幾張卡；把沒有團期的行程也納入後，不設限的結果會有上百個。
 const pageSize = 12;
 const firstPage = { dated: pageSize, open: pageSize };
@@ -55,26 +58,27 @@ export function TravelFinder({ trips, lineUrl, today }: { trips: Trip[]; lineUrl
   const [needs, setNeeds] = useState<TravelNeeds>(emptyNeeds);
   const [step, setStep] = useState(0);
   const [stage, setStage] = useState<"needs" | "results" | "contact">("needs");
+  // 從第一題的捷徑直接到聯絡步驟時還沒有清單，返回鍵要回到小問題。
+  const [seenResults, setSeenResults] = useState(false);
   const [chosen, setChosen] = useState<Record<string, string>>({});
   const [dates, setDates] = useState<Record<string, string>>({});
   const [error, setError] = useState("");
   const [shown, setShown] = useState(firstPage);
   const heading = useRef<HTMLHeadingElement>(null);
   const started = useRef(false);
-  // AI 推薦：依需求內容快取，改回同樣的條件不必再問一次；失敗也記成 null，不重複打。
+  // AI 推薦：依 finderAiKey 快取（不含聯絡步驟才填的旅行方式與人數），改回同樣的回答不必再問一次；失敗也記成 null，不重複打。
   const [ai, setAi] = useState<{ forNeeds: string; result: FinderAiResult | null; loading: boolean } | null>(null);
   const aiCache = useRef(new Map<string, FinderAiResult | null>());
   const aiRequest = useRef<AbortController | null>(null);
   useEffect(() => { recordFinderEvent("view"); }, []);
-  const customService = needs.service === "custom" || needs.service === "partial";
   const { dated, open } = useMemo(() => {
     const result = findTravel(trips, needs, today);
     return { dated: [...result.candidates, ...result.pendingCandidates], open: result.openCandidates };
   }, [trips, needs, today]);
   const allCandidates = [...dated, ...open];
   const selected = allCandidates.filter(c => c.key in chosen).map(candidate => ({ candidate, departureId: chosen[candidate.key] }));
-  // 只顯示這組需求的推薦；推薦的行程要在目前的清單裡找得到才出卡片。
-  const aiNow = ai && ai.forNeeds === JSON.stringify(needs) ? ai : null;
+  // 只顯示這組回答的推薦；推薦的行程要在目前的清單裡找得到才出卡片。
+  const aiNow = ai && ai.forNeeds === finderAiKey(needs) ? ai : null;
   const aiPicks = (aiNow?.result?.picks ?? []).flatMap(pick => {
     const candidate = allCandidates.find(c => c.key === pick.key);
     return candidate ? [{ candidate, reason: pick.reason }] : [];
@@ -84,22 +88,27 @@ export function TravelFinder({ trips, lineUrl, today }: { trips: Trip[]; lineUrl
   const aiResult = aiNow?.result && (hasWish || aiPicks.length > 0) ? aiNow.result : null;
   const summary = needsSummary(needs, selected, aiResult ? { understanding: aiResult.understanding, picks: aiPicks } : undefined);
   const relax = useMemo(() => dated.length + open.length ? [] : relaxOptions(trips, needs, today), [dated, open, trips, needs, today]);
-  // 客製與單項服務沒有現成商品可配對，目的地只是交給顧問的方向，選項沿用全部行程的地區。
-  const optionService = customService ? "undecided" : needs.service;
-  const destinations = useMemo(() => destinationOptions(trips, optionService, today), [trips, optionService, today]);
+  const destinations = useMemo(() => destinationOptions(trips, today), [trips, today]);
+  const months = useMemo(() => monthOptions(today), [today]);
   const activeGroup = destinations.find(o => o.group === needs.destination || o.regions.some(r => r.name === needs.destination));
   const subRegions = activeGroup?.regions.filter(r => r.name !== activeGroup.group) ?? [];
-  // 出發地只列行程資料裡真的有的；客製服務不受現成行程限制，補上常見機場。
+  // 出發地只列行程資料裡真的有的。
   const listed = [...new Set(trips.flatMap(t => publishedTripPlans(t).map(departureAirport).filter(Boolean)))];
-  const airports = [...new Set([...commonAirports.filter(a => customService || !listed.length || listed.includes(a)), ...listed])];
+  const airports = [...new Set([...commonAirports.filter(a => !listed.length || listed.includes(a)), ...listed])];
+  const monthsText = !needs.months.length ? "出發月份未定" : needs.months.length > 3 ? `${monthLabel(needs.months[0])} 等 ${needs.months.length} 個月` : needs.months.map(monthLabel).join("、");
 
   function focusHeading() { requestAnimationFrame(() => { heading.current?.focus(); heading.current?.scrollIntoView({ block: "nearest" }); }); }
+  function markStarted() { if (!started.current) { started.current = true; recordFinderEvent("start"); } }
   function change<K extends keyof TravelNeeds>(key: K, value: TravelNeeds[K]) {
-    if (!started.current) { started.current = true; recordFinderEvent("start"); }
+    markStarted();
     setNeeds(n => ({ ...n, [key]: value })); setChosen({}); setDates({}); setShown(firstPage); setError("");
   }
+  // 聯絡步驟的旅行方式與人數不影響配對，改了也保留已收藏的行程。
+  function changeContact<K extends "service" | "people">(key: K, value: TravelNeeds[K]) { setNeeds(n => ({ ...n, [key]: value })); }
+  function toggleStyle(id: string) { change("styles", needs.styles.includes(id) ? needs.styles.filter(s => s !== id) : [...needs.styles, id].slice(0, maxStyles)); }
+  function toggleMonth(value: string) { change("months", needs.months.includes(value) ? needs.months.filter(m => m !== value) : [...needs.months, value].sort()); }
   function askAi(next: TravelNeeds, candidateCount: number) {
-    const forNeeds = JSON.stringify(next);
+    const forNeeds = finderAiKey(next);
     if (ai?.loading && ai.forNeeds === forNeeds) return;
     aiRequest.current?.abort();
     if (!shouldAskFinderAi(next, candidateCount)) { setAi(null); return; }
@@ -121,13 +130,14 @@ export function TravelFinder({ trips, lineUrl, today }: { trips: Trip[]; lineUrl
   }
   function navigate(next: typeof stage) { setStage(next); setError(""); focusHeading(); }
   function goStep(next: number) { setStep(next); setError(""); focusHeading(); }
+  function contactDirectly() { markStarted(); setNeeds(n => ({ ...n, service: "partial" })); navigate("contact"); }
   function advance(event: FormEvent) {
     event.preventDefault();
-    const partial = step === 2 ? { ...emptyNeeds, service: needs.service, start: needs.start, end: needs.end, returnDate: needs.returnDate } : step === 3 ? { ...emptyNeeds, budget: needs.budget } : step === 4 ? needs : emptyNeeds;
-    const issue = validateNeeds(partial);
+    const issue = step === lastStep ? validateNeeds({ ...needs, people: "" }) : "";
     if (issue) { setError(issue); return; }
-    if (step < 4) { goStep(step + 1); return; }
-    recordFinderEvent("complete"); if (!allCandidates.length) recordFinderEvent("no_results"); navigate("results");
+    if (step < lastStep) { goStep(step + 1); return; }
+    recordFinderEvent("complete"); if (!allCandidates.length) recordFinderEvent("no_results");
+    setSeenResults(true); navigate("results");
     askAi(needs, allCandidates.length);
   }
   function toggle(c: TravelCandidate) {
@@ -147,42 +157,62 @@ export function TravelFinder({ trips, lineUrl, today }: { trips: Trip[]; lineUrl
     return rest > 0 && <button type="button" className="button button-secondary finder-more" onClick={() => setShown(current => ({ ...current, [list]: current[list] + pageSize }))}>再看 {Math.min(pageSize, rest)} 個（還有 {rest} 個）</button>;
   }
   return <div className="finder-panel finder-playful">
-    <div className="finder-guide"><span className="finder-guide-icon" aria-hidden="true">↗</span><div><strong>一起找到，喜歡的旅行。</strong><small>{stage === "needs" ? "一次一個小問題，還沒想好也沒關係。" : "把喜歡的留下來，其他細節我們一起確認。"}</small></div></div>
+    <div className="finder-guide"><span className="finder-guide-icon" aria-hidden="true">↗</span><div><strong>一起找到，喜歡的旅行。</strong><small>{stage === "needs" ? `回答 ${questions.length} 個小問題，AI 會從網站上的行程先幫你挑 3 個；每一題都可以跳過。` : "把喜歡的留下來，其他細節我們一起確認。"}</small></div></div>
     {stage === "needs" && <ol className="finder-progress" aria-label="需求進度">{stepLabels.map((label, i) => <li key={label} className={i === step ? "current" : i < step ? "done" : ""}><button type="button" disabled={i > step} aria-current={i === step ? "step" : undefined} onClick={() => goStep(i)}><span>{i < step ? "✓" : i + 1}</span>{label}</button></li>)}</ol>}
-    <p className="finder-kicker">{stage === "needs" ? `小問題 ${step + 1} / 5` : stage === "results" ? "你的旅行靈感清單" : "最後一步，交給我們"}</p>
+    <p className="finder-kicker">{stage === "needs" ? `小問題 ${step + 1} / ${questions.length}` : stage === "results" ? "你的旅行靈感清單" : "最後一步，交給我們"}</p>
     <h2 ref={heading} tabIndex={-1}>{stage === "needs" ? questions[step] : stage === "results" ? "有沒有讓你心動的選擇？" : "把想法留給 Yui，把期待留給旅行。"}</h2>
     {stage === "needs" && <form onSubmit={advance}>
       <div className="finder-question" key={step}>
-        {step === 0 && <fieldset className="finder-services"><legend className="sr-only">旅行方式</legend><div className="finder-grid">{services.map(s => <label className={`finder-service ${needs.service === s.id ? "selected" : ""}`} key={s.id}><input type="radio" name="service" checked={needs.service === s.id} onChange={() => change("service", s.id)} /><span className="finder-service-icon" aria-hidden="true">{s.icon}</span><strong>{s.title}</strong><small>{s.text}</small><span className="finder-service-label">{serviceLabels[s.id]}</span></label>)}</div></fieldset>}
-        {step === 1 && <><p>選個大方向就好，其他想去的地方也能在最後告訴我們。</p>
-          <div className="finder-chips" role="group" aria-label="目的地"><button type="button" aria-pressed={!needs.destination} onClick={() => change("destination", "")}>還沒決定／其他地方</button>{destinations.map(o => <button key={o.group} type="button" aria-pressed={activeGroup?.group === o.group} onClick={() => change("destination", o.group)}>{o.group}{!customService && <small>{o.count}</small>}</button>)}</div>
-          {activeGroup && subRegions.length > 1 && <div className="finder-chips finder-subchips" role="group" aria-label={`${activeGroup.group}的地區`}><button type="button" aria-pressed={needs.destination === activeGroup.group} onClick={() => change("destination", activeGroup.group)}>{activeGroup.group}都可以</button>{subRegions.map(r => <button key={r.name} type="button" aria-pressed={needs.destination === r.name} onClick={() => change("destination", r.name)}>{r.name}{!customService && <small>{r.count}</small>}</button>)}</div>}
-          {!customService && destinations.length > 0 && <p className="finder-note">數字是目前可以參考的行程數。</p>}</>}
-        {step === 2 && <div className="field-grid"><fieldset className="field finder-dates"><legend>可以出發的日期範圍</legend><label>最早<input aria-label="最早出發日" type="date" value={needs.start} onChange={e => change("start", e.target.value)} /></label><label>最晚<input aria-label="最晚出發日" type="date" min={needs.start || undefined} value={needs.end} onChange={e => change("end", e.target.value)} /></label><small>留空代表尚未決定。這是可出發的範圍，不是去回程日期。</small></fieldset><label className="field"><span>從哪裡出發？</span><select value={needs.airport} onChange={e => change("airport", e.target.value)}><option value="">都可以／還沒決定</option>{airports.map(a => <option key={a}>{a}</option>)}</select></label>{needs.service === "partial" && <label className="field"><span>回程日期（選填）</span><input type="date" min={needs.start || undefined} value={needs.returnDate} onChange={e => change("returnDate", e.target.value)} /></label>}</div>}
-        {step === 3 && <><p>先抓每人的預算上限，實際費用再由 Yui 和你確認。</p><div className="finder-chips" role="group" aria-label="預算快捷選擇">{["", "30000", "50000", "80000"].map(b => <button key={b} type="button" aria-pressed={needs.budget === b} onClick={() => change("budget", b)}>{b ? `${Number(b).toLocaleString()} 元內` : "先不設限"}</button>)}</div><label className="field finder-budget"><span>或填寫自己的金額（台幣／人）</span><input type="number" min="1" step="1" value={needs.budget} placeholder="例如 45000" onChange={e => change("budget", e.target.value)} /></label><p className="finder-note">卡片顯示行程參考價格，完整費用請查看行程頁與文件。</p></>}
-        {step === 4 && <div className="field-grid"><label className="field"><span>一起出發的人數</span><input type="number" min="1" max="999" step="1" value={needs.people} placeholder="尚未決定可留空" onChange={e => change("people", e.target.value)} /></label>{needs.service === "partial" && <label className="field"><span>行李需要怎麼安排？</span><select value={needs.luggage} onChange={e => change("luggage", e.target.value)}><option value="">還沒決定</option><option>僅手提行李</option><option>需要托運行李</option><option>有特殊行李，請 Yui 聯繫確認</option></select></label>}{needs.service === "custom" && <label className="field"><span>住宿與交通需求</span><input maxLength={200} value={needs.stayTransport} placeholder="例如：四星飯店、需要包車" onChange={e => change("stayTransport", e.target.value)} /></label>}<label className="field field-wide"><span>還有什麼想告訴我們？（選填）</span><textarea maxLength={600} value={needs.details} placeholder={needs.service === "partial" ? "想去哪個航點？需要機票、機加酒或包車？日期是否有彈性？" : "想去的地方、旅遊天數，或同行家人的需求，都可以寫在這裡。"} onChange={e => change("details", e.target.value)} /><small>這些小心願會完整交給 Yui，由她協助確認。</small></label></div>}
+        {step === 0 && <><p>選個大方向就好；還沒決定的話，AI 會從全部行程裡挑。</p>
+          <div className="finder-chips" role="group" aria-label="目的地"><button type="button" aria-pressed={!needs.destination} onClick={() => change("destination", "")}>還沒決定／其他地方</button>{destinations.map(o => <button key={o.group} type="button" aria-pressed={activeGroup?.group === o.group} onClick={() => change("destination", o.group)}>{o.group}<small>{o.count}</small></button>)}</div>
+          {activeGroup && subRegions.length > 1 && <div className="finder-chips finder-subchips" role="group" aria-label={`${activeGroup.group}的地區`}><button type="button" aria-pressed={needs.destination === activeGroup.group} onClick={() => change("destination", activeGroup.group)}>{activeGroup.group}都可以</button>{subRegions.map(r => <button key={r.name} type="button" aria-pressed={needs.destination === r.name} onClick={() => change("destination", r.name)}>{r.name}<small>{r.count}</small></button>)}</div>}
+          {destinations.length > 0 && <p className="finder-note">數字是目前可以參考的行程數。</p>}
+          <button type="button" className="finder-shortcut" onClick={contactDirectly}>只需要機票、機加酒或包車？直接告訴 Yui →</button></>}
+        {step === 1 && <><p>選一個最接近的，AI 會挑適合的行程；不想選可以直接下一題。</p>
+          <div className="finder-companions" role="group" aria-label="和誰去">{companionOptions.map(o => <button key={o.id} type="button" className="finder-companion" aria-pressed={needs.companion === o.id} onClick={() => change("companion", needs.companion === o.id ? "" : o.id)}><span className="finder-companion-icon" aria-hidden="true">{companionIcons[o.id]}</span><strong>{o.label}</strong><small>{o.text}</small></button>)}</div></>}
+        {step === 2 && <><p>最多選 {maxStyles} 個，AI 會照這些挑行程。</p>
+          <div className="finder-chips" role="group" aria-label="想要的旅行">{styleOptions.map(o => { const on = needs.styles.includes(o.id); return <button key={o.id} type="button" aria-pressed={on} disabled={!on && needs.styles.length >= maxStyles} onClick={() => toggleStyle(o.id)}>{o.label}</button>; })}</div>
+          <label className="field field-wide"><span>還有什麼小心願？（選填）</span><textarea maxLength={600} value={needs.details} placeholder="例如：想住有溫泉的飯店、媽媽膝蓋不好不想走太多路、想看櫻花。" onChange={e => change("details", e.target.value)} /><small>AI 會參考這段話挑行程，也會完整交給 Yui。</small></label></>}
+        {step === 3 && <>
+          <p className="finder-field-label" id="finder-months-label">想在哪幾個月出發？（可複選）</p>
+          <div className="finder-chips finder-months" role="group" aria-labelledby="finder-months-label"><button type="button" aria-pressed={!needs.months.length} onClick={() => change("months", [])}>還沒決定</button>{months.map(m => <button key={m.value} type="button" aria-pressed={needs.months.includes(m.value)} onClick={() => toggleMonth(m.value)}>{m.label}</button>)}</div>
+          <p className="finder-note">還沒公布團期的行程也會列出來，日期由 Yui 幫你確認。</p>
+          <p className="finder-field-label" id="finder-budget-label">每人預算抓多少？</p>
+          <div className="finder-chips" role="group" aria-labelledby="finder-budget-label">{["", "30000", "50000", "80000"].map(b => <button key={b} type="button" aria-pressed={needs.budget === b} onClick={() => change("budget", b)}>{b ? `${Number(b).toLocaleString()} 元內` : "先不設限"}</button>)}</div>
+          <div className="field-grid"><label className="field"><span>或填寫自己的金額（台幣／人）</span><input type="number" min="1" step="1" value={needs.budget} placeholder="例如 45000" onChange={e => change("budget", e.target.value)} /></label><label className="field"><span>從哪裡出發？</span><select value={needs.airport} onChange={e => change("airport", e.target.value)}><option value="">都可以／還沒決定</option>{airports.map(a => <option key={a}>{a}</option>)}</select></label></div>
+          <p className="finder-note">卡片顯示行程參考價格，完整費用請查看行程頁與文件。</p></>}
       </div>
       {error && <p className="finder-error" role="alert">{error}</p>}
-      <div className="finder-question-footer">{step > 0 ? <button type="button" className="button button-secondary" onClick={() => goStep(step - 1)}>← 上一題</button> : <span>不需登入，也不用先留電話</span>}<button className="button" type="submit">{step === 4 ? customService ? "整理我的旅行想法 →" : "看看我的旅行選擇 →" : "下一題 →"}</button></div>
+      <div className="finder-question-footer">{step > 0 ? <button type="button" className="button button-secondary" onClick={() => goStep(step - 1)}>← 上一題</button> : <span>不需登入，也不用先留電話</span>}<button className="button" type="submit">{step === lastStep ? "請 AI 幫我挑 →" : "下一題 →"}</button></div>
     </form>}
     {stage === "results" && <>
-      <div className="finder-recap"><span>{serviceLabels[needs.service]}</span><span>{needs.destination || "目的地不限"}</span><span>{needs.budget ? `每人 ${Number(needs.budget).toLocaleString()} 元內` : "預算未定"}</span>{(needs.start || needs.end) && <span>出發日 {needs.start || "不限"} ～ {needs.end || "不限"}</span>}{needs.airport && <span>{needs.airport}出發</span>}<button type="button" onClick={() => { goStep(0); navigate("needs"); }}>修改我的想法 ↺</button></div>
+      <div className="finder-recap"><span>{needs.destination || "目的地不限"}</span>{needs.companion && <span>{companionLabel(needs.companion)}</span>}{needs.styles.length > 0 && <span>{styleLabels(needs.styles).join("・")}</span>}<span>{monthsText}</span><span>{needs.budget ? `每人 ${Number(needs.budget).toLocaleString()} 元內` : "預算未定"}</span>{needs.airport && <span>{needs.airport}出發</span>}<button type="button" onClick={() => { goStep(0); navigate("needs"); }}>修改我的想法 ↺</button></div>
       <p>先看看符合的行程，收藏最多 3 個版本一起比較。團位、最終報價與同行者需求，再由 Yui 協助確認。</p>
-      {!allCandidates.length && <div className="finder-empty"><span aria-hidden="true">🌱</span><h3>{customService ? "你的旅程，可以從想法開始。" : "這幾個條件放在一起，目前沒有行程。"}</h3><p>{customService ? "客製安排與單項服務需要依日期和人數確認，將需求交給 Yui 就好。" : relax.length ? "放寬其中一項就找得到，也可以不改條件，直接把原始需求交給 Yui。" : "不用重新填寫，我們會把原始需求交給 Yui。"}</p>{relax.length > 0 && <div className="finder-relax" role="group" aria-label="放寬條件">{relax.map(o => <button key={o.label} type="button" className="button button-secondary" onClick={() => relaxNeeds(o.patch, o.count)}>{o.label}<small>{o.count} 個行程</small></button>)}</div>}</div>}
-      {aiNow?.loading && <p className="finder-ai-loading" role="status">✨ 正在依你{hasWish ? "寫下的心願" : "的回答"}，從符合條件的行程裡挑選…</p>}
+      {!allCandidates.length && <div className="finder-empty"><span aria-hidden="true">🌱</span><h3>這幾個條件放在一起，目前沒有行程。</h3><p>{relax.length ? "放寬其中一項就找得到，也可以不改條件，直接把需求交給 Yui。" : "不用重新填寫，我們會把你的需求交給 Yui。"}</p>{relax.length > 0 && <div className="finder-relax" role="group" aria-label="放寬條件">{relax.map(o => <button key={o.label} type="button" className="button button-secondary" onClick={() => relaxNeeds(o.patch, o.count)}>{o.label}<small>{o.count} 個行程</small></button>)}</div>}</div>}
+      {aiNow?.loading && <p className="finder-ai-loading" role="status">✨ AI 正在依你的回答{hasWish ? "和心願" : ""}，從符合條件的行程裡挑選…</p>}
       {aiResult && <section className="finder-ai" aria-labelledby="finder-ai-title">
-        <p className="finder-kicker">YUI 的 AI 小幫手</p>
-        <h3 id="finder-ai-title">{aiPicks.length ? `依你的${hasWish ? "心願" : "回答"}，先挑了這 ${aiPicks.length} 個` : "目前的行程裡，沒有特別貼近這些心願的"}</h3>
+        <p className="finder-kicker">AI 推薦</p>
+        <h3 id="finder-ai-title">{aiPicks.length ? `依你的${hasWish ? "心願" : "回答"}，AI 先挑了這 ${aiPicks.length} 個` : "目前的行程裡，沒有特別貼近這些心願的"}</h3>
         {aiResult.understanding && <p className="finder-ai-understanding">我們讀到的需求：{aiResult.understanding}</p>}
         {aiPicks.length > 0 ? <div className="finder-results">{aiPicks.map(({ candidate, reason }) => card(candidate, false, reason))}</div> : <p>下面是符合條件的全部行程；也可以直接把需求交給 Yui，她會幫你找找看。</p>}
         <p className="finder-note">由 AI 依網站上的行程資料挑選，僅供參考；團位、報價與行程細節以 Yui 確認為準。</p>
       </section>}
+      {aiResult && aiPicks.length > 0 && dated.length > 0 && <h3 className="finder-all-title">符合條件的全部行程</h3>}
       {dated.length > 0 && <div className="finder-results">{dated.slice(0, shown.dated).map(c => card(c))}</div>}
       {more("dated", dated.length)}
       {open.length > 0 && <section className="finder-open"><h3>{dated.length ? "還有" : "有"} {open.length} 個行程，團期洽詢</h3><p>這些行程還沒公布出發日。喜歡的話一樣可以收藏，日期與報價由 Yui 確認。</p><div className="finder-results">{open.slice(0, shown.open).map(c => card(c))}</div>{more("open", open.length)}</section>}
       {selected.length > 0 && <section className="finder-comparison"><p className="finder-kicker">MY TRAVEL SHORTLIST</p><h3>放在一起，看看更喜歡哪一個。</h3><p>已收藏 {selected.length} / 3。日期、航空、住宿和價格各自列在卡片上。不同價格基準不直接比高低。</p><div className="finder-shortlist">{selected.map(({ candidate }) => card(candidate, true))}</div></section>}
       <div className="finder-footer"><span>{selected.length ? `♡ 已收藏 ${selected.length} 個版本` : "還沒選到也沒關係，Yui 可以幫忙。"}</span><button type="button" className="button" onClick={() => navigate("contact")}>帶著想法，找 Yui 聊聊 →</button></div>
     </>}
-    <div className="finder-contact" hidden={stage !== "contact"}><button type="button" className="button button-secondary" onClick={() => navigate("results")}>← 返回我的清單</button><p>先確認以下旅行想法，再留下方便聯絡的方式。</p><ContactForm lineUrl={lineUrl} contextMessage={summary} initialMessage="請 Yui 依上述需求協助確認行程。" /></div>
+    <div className="finder-contact" hidden={stage !== "contact"}>
+      <button type="button" className="button button-secondary" onClick={() => navigate(seenResults ? "results" : "needs")}>{seenResults ? "← 返回我的清單" : "← 回到小問題"}</button>
+      <div className="finder-contact-needs">
+        <p className="finder-field-label" id="finder-service-label">想跟團，還是自組包團？</p>
+        <div className="finder-chips" role="group" aria-labelledby="finder-service-label">{serviceChoices.map(s => <button key={s.id} type="button" aria-pressed={needs.service === s.id} onClick={() => changeContact("service", s.id)}>{s.label}</button>)}</div>
+        <label className="field finder-people"><span>大概幾個人？（選填）</span><input inputMode="numeric" value={needs.people} placeholder="例如 4" onChange={e => changeContact("people", e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 3))} /></label>
+      </div>
+      <p>確認下面的需求摘要，再留下方便聯絡的方式；想出發的日期、天數可以寫在諮詢內容。</p>
+      <ContactForm lineUrl={lineUrl} contextMessage={summary} initialMessage="請 Yui 依上述需求協助確認行程。" />
+    </div>
   </div>;
 }

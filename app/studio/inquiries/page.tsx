@@ -20,7 +20,7 @@ const fixedPages: Record<string, string> = {
   "/": "首頁",
   "/dates": "出發團期總表",
   "/destinations": "旅遊目的地",
-  "/find-trip": "幫我找旅行",
+  "/find-trip": "AI 幫我找旅行",
   "/news": "最新消息",
   "/about": "關於我們",
   "/vip": "VIP 集點",

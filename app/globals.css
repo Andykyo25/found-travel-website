@@ -2939,14 +2939,21 @@ img {
 .finder-panel h2 { scroll-margin-top: 24px; }
 .finder-panel select, .finder-panel input, .finder-panel textarea { max-width: 100%; }
 .finder-panel .field-grid { margin: 28px 0; align-items: start; }
-.finder-services { border: 0; padding: 0; margin: 24px 0; }
-.finder-services legend { margin-bottom: 14px; font-weight: 700; }
-.finder-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.finder-service { display: grid; grid-template-columns: 20px 1fr; gap: 9px; padding: 20px; border: 1px solid #ccd8cf; border-radius: 14px; cursor: pointer; }
-.finder-service small { grid-column: 2; line-height: 1.7; color: #526458; }
-.finder-service.selected { background: #eff7ee; border-color: #39794e; }
-.finder-dates { border: 0; padding: 0; margin: 0; min-width: 0; }
-.finder-dates label { display: grid; grid-template-columns: 36px minmax(0, 1fr); align-items: center; gap: 8px; margin-top: 8px; }
+.finder-companions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 24px 0; }
+.finder-companion { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 20px; border: 1px solid #ccd8cf; border-radius: 14px; background: #fff; color: inherit; font: inherit; text-align: left; cursor: pointer; transition: transform .18s, box-shadow .18s; }
+.finder-companion[aria-pressed=true] { background: #eff7ee; border: 2px solid #427447; padding: 19px; box-shadow: 0 6px 18px #3d683513; }
+.finder-companion-icon { font-size: 28px; line-height: 1.3; }
+.finder-companion strong { font-size: 17px; }
+.finder-companion small { line-height: 1.6; color: #526458; }
+.finder-chips button:disabled { opacity: .45; cursor: not-allowed; }
+.finder-months button { padding: 12px 16px; min-height: 44px; }
+.finder-field-label { margin: 26px 0 0; font-weight: 700; }
+.finder-field-label + .finder-chips { margin-top: 12px; }
+.finder-shortcut { margin-top: 8px; padding: 0; border: 0; background: none; color: #355d40; font: inherit; font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.finder-contact-needs { margin: 20px 0 8px; }
+.finder-contact-needs .finder-chips { margin: 12px 0 20px; }
+.finder-contact-needs .finder-chips button { padding: 12px 18px; min-height: 44px; }
+.finder-people { max-width: 240px; }
 .finder-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; margin-top: 24px; }
 .finder-match { background: #eff7ee; padding: 10px; border-radius: 8px; font-size: 13px; }
 .finder-pending { font-size: 13px; color: #725329; }
@@ -2958,9 +2965,11 @@ img {
 .finder-summary { padding: 20px; background: #f4f7f2; border-radius: 14px; }
 .finder-summary pre { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 14px; line-height: 1.8; }
 @media (max-width: 650px) {
-  .finder-grid, .finder-results { grid-template-columns: minmax(0, 1fr); }
+  .finder-results { grid-template-columns: minmax(0, 1fr); }
+  .finder-companions { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .finder-footer { align-items: stretch; flex-direction: column; }
-  .finder-service { padding: 16px; }
+  .finder-companion { padding: 14px; }
+  .finder-companion[aria-pressed=true] { padding: 13px; }
   .finder-panel .field-grid { grid-template-columns: minmax(0, 1fr); }
 }
 
@@ -2978,15 +2987,6 @@ img {
 .finder-kicker { letter-spacing: .08em; font-size: 12px; color: #637650; margin: 26px 0 8px; }
 .finder-playful h2 { font-size: clamp(24px, 3vw, 34px); line-height: 1.5; margin: 10px 0 20px; }
 .finder-question { min-height: 260px; animation: finder-arrive .24s ease-out; }
-.finder-service { position: relative; display: flex; flex-direction: column; gap: 8px; padding: 24px; background: #fff; transition: transform .18s, box-shadow .18s; }
-.finder-service:nth-child(2) { background: #fff8ee; }
-.finder-service:nth-child(3) { background: #eff8fa; }
-.finder-service:nth-child(4) { background: #f7f2fa; }
-.finder-service.selected { border: 2px solid #427447; padding: 23px; box-shadow: 0 6px 18px #3d683513; }
-.finder-service input { position: absolute; right: 18px; top: 18px; accent-color: #355d40; width: 18px; height: 18px; }
-.finder-service-icon { font-size: 34px; line-height: 1.4; }
-.finder-service strong { font-size: 18px; padding-right: 8px; }
-.finder-service-label { font-size: 11px; color: #616b56; margin-top: 8px; }
 .finder-chips { display: flex; flex-wrap: wrap; gap: 12px; margin: 24px 0; }
 .finder-chips button { border: 1px solid #cddac6; border-radius: 18px; padding: 16px 22px; color: #344c35; background: #fff; font: inherit; cursor: pointer; min-height: 48px; }
 .finder-chips button[aria-pressed=true] { background: #e7f0d7; border-color: #54723c; box-shadow: 0 3px 0 #c4d6b1; }
@@ -2998,6 +2998,7 @@ img {
 .finder-more { display: flex; margin: 20px auto 0; }
 .finder-open { margin-top: 40px; padding-top: 28px; border-top: 1px dashed #d2dac8; }
 .finder-open h3 { margin: 0 0 6px; font-size: 20px; }
+.finder-all-title { margin: 36px 0 0; font-size: 20px; }
 .finder-ai { margin: 24px 0 36px; padding: 6px 24px 20px; background: #f0f1e9; border: 1px solid #d3d8cb; border-radius: 2px; }
 .finder-ai h3 { margin: 0 0 6px; font-size: 20px; }
 .finder-ai .finder-kicker { margin-top: 18px; }
@@ -3037,10 +3038,10 @@ img {
 .finder-playful h2:focus { outline: none; }
 .finder-playful .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 @keyframes finder-arrive { from { opacity: .2; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
-@media (hover: hover) { .finder-service:hover { transform: translateY(-3px); box-shadow: 0 8px 20px #3a492b12; } }
+@media (hover: hover) { .finder-companion:hover { transform: translateY(-3px); box-shadow: 0 8px 20px #3a492b12; } }
 @media (max-width: 760px) { .finder-shortlist { grid-template-columns: 1fr; } .finder-progress button { flex-direction: column; text-align: center; font-size: 10px; } }
-@media (max-width: 450px) { .finder-guide { padding: 12px; } .finder-service { padding: 18px; } .finder-service.selected { padding: 17px; } .finder-chips button { padding: 14px; } .finder-question-footer { flex-wrap: wrap; } .finder-question-footer .button { flex: 1; } .finder-postcard-body { padding: 16px; } }
-@media (prefers-reduced-motion: reduce) { .finder-question { animation: none; } .finder-service { transition: none; } .finder-service:hover { transform: none; } }
+@media (max-width: 450px) { .finder-guide { padding: 12px; } .finder-chips button { padding: 14px; } .finder-question-footer { flex-wrap: wrap; } .finder-question-footer .button { flex: 1; } .finder-postcard-body { padding: 16px; } }
+@media (prefers-reduced-motion: reduce) { .finder-question { animation: none; } .finder-companion { transition: none; } .finder-companion:hover { transform: none; } }
 
 /* Prominent trip-finder invitation and shared keyword search. */
 .trip-filter-bar { width: min(1050px, 100%); }
@@ -3074,7 +3075,7 @@ img {
 /* Editorial styling across the complete travel finder flow. */
 body:has(.finder-shell) { background: #faf8f3; }
 .finder-shell { color: #293e36; }
-.finder-shell h1, .finder-shell h2, .finder-shell h3, .finder-service strong { font-family: "Noto Serif TC", "PMingLiU", serif; font-weight: 500; line-height: 1.6; }
+.finder-shell h1, .finder-shell h2, .finder-shell h3, .finder-companion strong { font-family: "Noto Serif TC", "PMingLiU", serif; font-weight: 500; line-height: 1.6; }
 .finder-shell .eyebrow, .finder-shell .finder-kicker { color: #7c694d; font-weight: 500; letter-spacing: .14em; }
 .finder-shell .finder-panel { background: transparent; border: 0; border-top: 1px solid #c9cdbf; border-radius: 0; box-shadow: none; padding: 32px 0; }
 .finder-shell .finder-guide { padding: 0 0 26px; background: transparent; border-radius: 0; border-bottom: 1px solid #d3d8cb; }
@@ -3086,13 +3087,11 @@ body:has(.finder-shell) { background: #faf8f3; }
 .finder-shell .finder-progress span { border-radius: 0; background: transparent; color: #7d8d6e; font: italic 20px Georgia, serif; }
 .finder-shell .finder-progress .current span, .finder-shell .finder-progress .done span { color: #293e36; background: transparent; }
 .finder-shell .finder-progress .current button { font-weight: 700; color: #293e36; }
-.finder-shell .finder-grid { gap: 18px; }
-.finder-shell .finder-service { background: #fffdf8; border: 1px solid #c9cdbf; border-radius: 2px; padding: 24px; box-shadow: none; transform: none; transition: background-color .18s, border-color .18s; }
-.finder-shell .finder-service:hover { border-color: #748165; }
-.finder-shell .finder-service.selected { background: #edf0e7; border-color: #2f473d; box-shadow: inset 0 0 0 1px #2f473d; }
-.finder-shell .finder-service-icon { color: #7d8d6e; font: italic 28px Georgia, serif; margin-bottom: 10px; }
-.finder-shell .finder-service strong { font-size: 21px; }
-.finder-shell .finder-service input { accent-color: #2f473d; }
+.finder-shell .finder-companions { gap: 18px; }
+.finder-shell .finder-companion { background: #fffdf8; border: 1px solid #c9cdbf; border-radius: 2px; box-shadow: none; transform: none; transition: background-color .18s, border-color .18s; }
+.finder-shell .finder-companion:hover { border-color: #748165; }
+.finder-shell .finder-companion[aria-pressed=true] { background: #edf0e7; border: 1px solid #2f473d; padding: 20px; box-shadow: inset 0 0 0 1px #2f473d; }
+.finder-shell .finder-companion strong { font-size: 20px; }
 .finder-shell .button { border-radius: 2px; border: 1px solid #2f473d; background: #2f473d; color: #faf8f3; box-shadow: none; font-weight: 500; }
 .finder-shell .button:hover { background: #455f4d; border-color: #455f4d; transform: none; }
 .finder-shell .button-secondary { background: transparent; color: #2f473d; border-color: #aab79b; }
@@ -3109,7 +3108,7 @@ body:has(.finder-shell) { background: #faf8f3; }
 .finder-shell :focus-visible { outline: 2px solid #52654b; outline-offset: 4px; }
 .finder-shell h2:focus { outline: none; }
 @media (max-width: 640px) {
-  .finder-shell .finder-service { padding: 20px; }
+  .finder-shell .finder-companion, .finder-shell .finder-companion[aria-pressed=true] { padding: 14px; }
   .finder-shell .finder-progress { gap: 8px; }
   .finder-shell .finder-progress button { line-height: 1.6; }
 }

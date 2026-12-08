@@ -126,7 +126,7 @@ export default async function Home({
               探索精選行程 <Arrow direction="up-right" />
             </a>
             <Link className="fh-link fh-link-light" href="/find-trip">
-              還沒想好？幫我找旅行 <Arrow />
+              還沒想好？AI 幫我找旅行 <Arrow />
             </Link>
           </div>
         </div>
@@ -144,11 +144,11 @@ export default async function Home({
             <SplitText as="h2" id="finder-home-title" className="fh-h2" text="還沒決定去哪？一起找到適合你的旅行。" />
             <p className="fh-lede" data-rv>
               跟團、自組客製，或只需要機票與住宿。<br />
-              回答 5 個小問題，把期待慢慢變成旅行計畫。
+              回答 4 個小問題，AI 先從行程裡幫你挑 3 個。
             </p>
             <div className="fh-actions" data-rv>
               <Link className="fh-btn" href="/find-trip" data-magnetic>
-                幫我找旅行・開始整理需求 <Arrow />
+                AI 幫我找旅行・開始回答 <Arrow />
               </Link>
               <Link className="fh-link" href="#journeys">
                 我有方向，直接看行程 <Arrow direction="down" />
