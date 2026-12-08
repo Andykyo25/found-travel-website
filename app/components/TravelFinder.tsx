@@ -78,6 +78,8 @@ export function TravelFinder({ trips, lineUrl, today }: { trips: Trip[]; lineUrl
     return { dated: [...result.candidates, ...result.pendingCandidates], open: result.openCandidates };
   }, [trips, needs, today]);
   const allCandidates = [...dated, ...open];
+  // 有團期的行程每個版本各一張卡，旅客看到的「幾個行程」要算不重複的行程。
+  const tripCount = new Set(allCandidates.map(c => c.trip.id)).size;
   const selected = allCandidates.filter(c => c.key in chosen).map(candidate => ({ candidate, departureId: chosen[candidate.key] }));
   // 只顯示這組回答的推薦；推薦的行程要在目前的清單裡找得到才出卡片。
   const aiNow = ai && ai.forNeeds === finderAiKey(needs) ? ai : null;
@@ -201,7 +203,7 @@ export function TravelFinder({ trips, lineUrl, today }: { trips: Trip[]; lineUrl
       <div className="finder-recap"><span>{needs.destination || "目的地不限"}</span>{needs.companion && <span>{companionLabel(needs.companion)}</span>}{needs.styles.length > 0 && <span>{styleLabels(needs.styles).join("・")}</span>}<span>{monthsText}</span><span>{needs.budget ? `每人 ${Number(needs.budget).toLocaleString()} 元內` : "預算未定"}</span>{needs.airport && <span>{needs.airport}出發</span>}<button type="button" onClick={() => { goStep(0); navigate("needs"); }}>修改我的想法 ↺</button></div>
       <p>先看看符合的行程，收藏最多 3 個版本一起比較。團位、最終報價與同行者需求，再由 Yui 協助確認。</p>
       {!allCandidates.length && <div className="finder-empty"><span aria-hidden="true">🌱</span><h3>這幾個條件放在一起，目前沒有行程。</h3><p>{relax.length ? "放寬其中一項就找得到，也可以不改條件，直接把需求交給 Yui。" : "不用重新填寫，我們會把你的需求交給 Yui。"}</p>{relax.length > 0 && <div className="finder-relax" role="group" aria-label="放寬條件">{relax.map(o => <button key={o.label} type="button" className="button button-secondary" onClick={() => relaxNeeds(o.patch, o.count)}>{o.label}<small>{o.count} 個行程</small></button>)}</div>}</div>}
-      {aiNow?.loading && <div className="finder-ai-loading" role="status"><p>✨ AI 正在依你的回答{hasWish ? "和心願" : ""}，從符合條件的 {allCandidates.length} 個行程裡挑選…</p>{waitingForAi && <p>挑好之後，下面會接著列出全部行程。<button type="button" onClick={() => setListShownFor(aiLoadingKey)}>不等了，先看全部行程</button></p>}</div>}
+      {aiNow?.loading && <div className="finder-ai-loading" role="status"><p>✨ AI 正在依你的回答{hasWish ? "和心願" : ""}，從符合條件的 {tripCount} 個行程裡挑選…</p>{waitingForAi && <p>挑好之後，下面會接著列出全部行程。<button type="button" onClick={() => setListShownFor(aiLoadingKey)}>不等了，先看全部行程</button></p>}</div>}
       {aiResult && <section className="finder-ai" aria-labelledby="finder-ai-title">
         <p className="finder-kicker">AI 推薦</p>
         <h3 id="finder-ai-title">{aiPicks.length ? `依你的${hasWish ? "心願" : "回答"}，AI 先挑了這 ${aiPicks.length} 個` : "目前的行程裡，沒有特別貼近這些心願的"}</h3>
