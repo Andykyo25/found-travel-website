@@ -13,14 +13,17 @@ import {
   type TripRouteGeo,
 } from "@/lib/trip-route";
 
-// 每日行程的座標與車程全自動查：景點名稱用 Google Places 找座標，兩點之間用 Google Routes 算開車時間。
+// 每日行程的座標與車程全自動查，全部用免費的 OpenStreetMap 圖資：
+// - 座標：Nominatim 用中文名稱查；查不到就請 Claude 把名稱翻成英文再查一次。
+// - 車程：FOSSGIS 的 OSRM 路線服務（routing.openstreetmap.de，韓國也查得到）。
 // 結果存在 Bucket（trip-route/），key 是行程內容的雜湊，同一份行程只查一次；PDF 換了內容才會重查。
-// 沒設定 GOOGLE_MAPS_API_KEY 就整個不做，行程頁只顯示時間軸，不顯示車程與地圖。
+// 公開伺服器的使用規則：每秒最多一次、帶可辨識的 User-Agent、結果要存起來不重複查，這裡都照做。
+// 設 TRIP_ROUTE_DISABLED=1 可整個關掉（行程頁只顯示時間軸）。
 //
 // 不猜的原則：
 // - 「飯店」這種沒有名字的點不查（PDF 寫「A 或 B 或同級」，不知道住哪間）。
-// - 查到的點離同行程其他景點太遠（> 350 公里），多半是同名的別處，丟掉。
-// - 路線查不到（例如 Google 在韓國沒有開車路線）就留空，不用直線距離硬算。
+// - 查到的點不在這趟行程主要的國家，或離其他景點太遠（> 350 公里），多半是同名的別處，丟掉。
+// - 路線查不到就留空，不用直線距離硬算。
 
 const ROUTE_VERSION = 1;
 const MAX_OUTLIER_KM = 350;
@@ -32,7 +35,10 @@ const computing = new Set<string>();
 const failedAt = new Map<string, number>();
 // 本機預覽：TRIP_ROUTE_PREVIEW=1 時改讀 work/trip-route/<hash>.json，不必有 Google 金鑰。
 const isDesignPreview = () => process.env.NODE_ENV === "development" && process.env.TRIP_ROUTE_PREVIEW === "1";
-const apiKey = () => process.env.GOOGLE_MAPS_API_KEY?.trim() ?? "";
+const disabled = () => process.env.TRIP_ROUTE_DISABLED === "1";
+const nominatimUrl = () => process.env.OSM_GEOCODE_URL?.trim() || "https://nominatim.openstreetmap.org";
+const routingUrl = () => process.env.OSM_ROUTING_URL?.trim() || "https://routing.openstreetmap.de/routed-car";
+const userAgent = () => `FoundTravelItinerary/1.0 (+${process.env.SITE_URL?.trim() || "https://github.com/Andykyo25/found-travel-website"})`;
 
 export type RouteGeoInput = { regionHint: string; titles: string[] };
 
@@ -50,7 +56,7 @@ export async function getTripRouteGeo(input: RouteGeoInput): Promise<TripRouteGe
   const cached = remembered.get(hash);
   if (cached) return cached;
   if (isDesignPreview()) return readPreview(hash);
-  if (!apiKey() || !isRailwayStorageConfigured()) return null;
+  if (disabled() || !isRailwayStorageConfigured()) return null;
 
   try {
     const stored = readTripRouteGeo(await readTripRouteObject(hash));
@@ -105,18 +111,36 @@ export async function storeTripRouteGeo(input: RouteGeoInput) {
 const searchName = (stop: RouteStop) => stop.name.split(/[+＋&、]/)[0].trim();
 const canLocate = (stop: RouteStop) => stop.kind !== "hotel" && searchName(stop).length >= 2;
 
-export async function computeTripRouteGeo({ regionHint, titles }: RouteGeoInput): Promise<TripRouteGeo> {
-  const key = apiKey();
-  if (!key) throw new Error("GOOGLE_MAPS_API_KEY is not set");
-  const daysStops = titles.map(parseDayStops);
+type Candidate = GeoPoint & { country: string };
+export type RouteProviders = {
+  search: (query: string) => Promise<Candidate[]>;
+  translate: (names: string[], regionHint: string) => Promise<Map<string, string>>;
+  drive: (from: GeoPoint, to: GeoPoint) => Promise<GeoLeg | null>;
+};
 
-  // 同一個名稱整趟只查一次。
-  const located = new Map<string, GeoPoint | null>();
-  for (const stop of daysStops.flat()) {
-    if (!canLocate(stop)) continue;
-    const name = searchName(stop);
-    if (!located.has(name)) located.set(name, await searchPlace(key, name, regionHint));
+export async function computeTripRouteGeo(
+  { regionHint, titles }: RouteGeoInput,
+  providers: RouteProviders = osmProviders(),
+): Promise<TripRouteGeo> {
+  const daysStops = titles.map(parseDayStops);
+  const names = [...new Set(daysStops.flat().filter(canLocate).map(searchName))];
+
+  // 第一輪用 PDF 上的中文名稱查；查不到的整批翻成英文再查一次。
+  const candidates = new Map<string, Candidate[]>();
+  for (const name of names) candidates.set(name, await providers.search(name));
+  const missing = names.filter((name) => !candidates.get(name)?.length);
+  if (missing.length) {
+    const english = await providers.translate(missing, regionHint).catch((error) => {
+      console.error("Unable to translate stop names", error);
+      return new Map<string, string>();
+    });
+    for (const name of missing) {
+      const query = english.get(name)?.trim();
+      if (query) candidates.set(name, await providers.search(query));
+    }
   }
+
+  const located = pickCandidates(candidates, daysStops);
   dropOutliers(located, daysStops);
 
   const routeCache = new Map<string, GeoLeg | null>();
@@ -132,12 +156,32 @@ export async function computeTripRouteGeo({ regionHint, titles }: RouteGeoInput)
         continue;
       }
       const cacheKey = `${from.lat},${from.lng};${to.lat},${to.lng}`;
-      if (!routeCache.has(cacheKey)) routeCache.set(cacheKey, await computeDrive(key, from, to));
+      if (!routeCache.has(cacheKey)) routeCache.set(cacheKey, await providers.drive(from, to));
       legs.push(routeCache.get(cacheKey) ?? null);
     }
     days.push({ points, legs });
   }
   return { days };
+}
+
+/**
+ * 同名地點很多（例如「明洞」），先找出這趟行程景點最常落在的國家，每個名稱只採用那個國家的結果。
+ * 機場不受限（去程機場本來就在台灣）。
+ */
+export function pickCandidates(candidates: Map<string, Candidate[]>, daysStops: RouteStop[][]) {
+  const sightNames = new Set(daysStops.flat().filter((stop) => stop.kind === "sight").map(searchName));
+  const votes = new Map<string, number>();
+  for (const [name, list] of candidates) {
+    if (!sightNames.has(name)) continue;
+    for (const country of new Set(list.map((item) => item.country))) votes.set(country, (votes.get(country) ?? 0) + 1);
+  }
+  const main = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0];
+  const located = new Map<string, GeoPoint | null>();
+  for (const [name, list] of candidates) {
+    const pick = sightNames.has(name) && main ? list.find((item) => item.country === main) : list[0];
+    located.set(name, pick ? { lat: pick.lat, lng: pick.lng } : null);
+  }
+  return located;
 }
 
 function distanceKm(a: GeoPoint, b: GeoPoint) {
@@ -148,7 +192,7 @@ function distanceKm(a: GeoPoint, b: GeoPoint) {
   return 12742 * Math.asin(Math.sqrt(h));
 }
 
-/** 景點離整趟行程景點的中位數位置太遠，多半是查到同名的別處：丟掉。機場不檢查（去程機場本來就在台灣）。 */
+/** 景點離整趟行程景點的中位數位置太遠，多半是查到同名的別處：丟掉。機場不檢查。 */
 export function dropOutliers(located: Map<string, GeoPoint | null>, daysStops: RouteStop[][]) {
   const sightNames = new Set(daysStops.flat().filter((stop) => stop.kind === "sight").map(searchName));
   const sights = [...located].filter(([name, point]) => point && sightNames.has(name)).map(([, point]) => point!);
@@ -160,47 +204,103 @@ export function dropOutliers(located: Map<string, GeoPoint | null>, daysStops: R
   }
 }
 
-async function googleFetch(url: string, key: string, fieldMask: string, body: unknown) {
-  const response = await fetch(url, {
-    method: "POST",
-    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key, "X-Goog-FieldMask": fieldMask },
-    body: JSON.stringify(body),
-    signal: AbortSignal.timeout(10_000),
-  });
-  // 金鑰錯、額度用完這類錯誤要整批重試，不能存成「查不到」。
-  if (response.status === 401 || response.status === 403 || response.status === 429 || response.status >= 500) {
-    throw new Error(`Google Maps ${response.status}: ${(await response.text()).slice(0, 200)}`);
+// 公開伺服器每秒最多一次：所有對外查詢排隊，間隔至少 1.1 秒。
+let nextSlot = 0;
+async function politely<T>(task: () => Promise<T>): Promise<T> {
+  const wait = Math.max(0, nextSlot - Date.now());
+  nextSlot = Math.max(Date.now(), nextSlot) + 1100;
+  if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
+  return task();
+}
+
+async function getJson(url: string) {
+  const response = await politely(() =>
+    fetch(url, { headers: { "User-Agent": userAgent(), Accept: "application/json" }, signal: AbortSignal.timeout(15_000) }),
+  );
+  // 被限流或伺服器出錯要整批重試，不能存成「查不到」。
+  if (response.status === 429 || response.status === 403 || response.status >= 500) {
+    throw new Error(`OSM ${response.status} ${url.split("?")[0]}`);
   }
   if (!response.ok) return null;
   return (await response.json()) as unknown;
 }
 
-async function searchPlace(key: string, name: string, regionHint: string): Promise<GeoPoint | null> {
-  const result = (await googleFetch("https://places.googleapis.com/v1/places:searchText", key, "places.location", {
-    textQuery: [name, regionHint].filter(Boolean).join(" "),
-    languageCode: "zh-TW",
-    pageSize: 1,
-  })) as { places?: { location?: { latitude?: number; longitude?: number } }[] } | null;
-  const location = result?.places?.[0]?.location;
-  if (typeof location?.latitude !== "number" || typeof location?.longitude !== "number") return null;
-  return { lat: round(location.latitude), lng: round(location.longitude) };
+export function osmProviders(): RouteProviders {
+  return {
+    async search(query) {
+      const params = new URLSearchParams({ q: query, format: "jsonv2", limit: "5", addressdetails: "1", "accept-language": "zh-TW,en" });
+      const result = (await getJson(`${nominatimUrl()}/search?${params}`)) as
+        | { lat?: string; lon?: string; address?: { country_code?: string } }[]
+        | null;
+      return (result ?? []).flatMap((item) => {
+        const lat = Number(item.lat);
+        const lng = Number(item.lon);
+        return Number.isFinite(lat) && Number.isFinite(lng) ? [{ lat: round(lat), lng: round(lng), country: item.address?.country_code ?? "" }] : [];
+      });
+    },
+    translate: translateWithClaude,
+    async drive(from, to) {
+      const coordinates = `${from.lng},${from.lat};${to.lng},${to.lat}`;
+      const result = (await getJson(`${routingUrl()}/route/v1/driving/${coordinates}?overview=simplified&geometries=polyline`)) as {
+        code?: string;
+        routes?: { duration?: number; distance?: number; geometry?: string }[];
+      } | null;
+      const route = result?.code === "Ok" ? result.routes?.[0] : undefined;
+      if (!route || typeof route.duration !== "number" || typeof route.distance !== "number") return null;
+      const minutes = Math.round(route.duration / 60);
+      if (minutes <= 0 || minutes > MAX_LEG_MINUTES) return null;
+      return { minutes, meters: Math.round(route.distance), path: route.geometry ? simplify(decodePolyline(route.geometry), 160) : [] };
+    },
+  };
 }
 
-async function computeDrive(key: string, from: GeoPoint, to: GeoPoint): Promise<GeoLeg | null> {
-  const waypoint = (point: GeoPoint) => ({ location: { latLng: { latitude: point.lat, longitude: point.lng } } });
-  const result = (await googleFetch(
-    "https://routes.googleapis.com/directions/v2:computeRoutes",
-    key,
-    "routes.duration,routes.distanceMeters,routes.polyline.encodedPolyline",
-    { origin: waypoint(from), destination: waypoint(to), travelMode: "DRIVE", languageCode: "zh-TW" },
-  )) as { routes?: { duration?: string; distanceMeters?: number; polyline?: { encodedPolyline?: string } }[] } | null;
-  const route = result?.routes?.[0];
-  const seconds = Number.parseInt(route?.duration ?? "", 10);
-  if (!route || !Number.isFinite(seconds) || typeof route.distanceMeters !== "number") return null;
-  const minutes = Math.round(seconds / 60);
-  if (minutes <= 0 || minutes > MAX_LEG_MINUTES) return null;
-  const path = route.polyline?.encodedPolyline ? simplify(decodePolyline(route.polyline.encodedPolyline), 160) : [];
-  return { minutes, meters: route.distanceMeters, path };
+/** 中文景點名稱翻成地圖上查得到的英文名稱。沒設 ANTHROPIC_API_KEY 就不翻。 */
+async function translateWithClaude(names: string[], regionHint: string): Promise<Map<string, string>> {
+  if (!process.env.ANTHROPIC_API_KEY?.trim()) return new Map();
+  const { default: Anthropic } = await import("@anthropic-ai/sdk");
+  const client = new Anthropic({ timeout: 20_000, maxRetries: 1 });
+  const response = await client.messages.create({
+    model: "claude-haiku-5-5",
+    max_tokens: 2000,
+    output_config: {
+      effort: "low",
+      format: {
+        type: "json_schema",
+        schema: {
+          type: "object",
+          properties: {
+            names: {
+              type: "array",
+              items: {
+                type: "object",
+                properties: { source: { type: "string" }, english: { type: "string" } },
+                required: ["source", "english"],
+                additionalProperties: false,
+              },
+            },
+          },
+          required: ["names"],
+          additionalProperties: false,
+        },
+      },
+    },
+    messages: [
+      {
+        role: "user",
+        content:
+          `以下是旅行團行程裡的景點名稱（地區：${regionHint || "不明"}）。請給每個名稱在 OpenStreetMap 上最可能查得到的英文名稱，` +
+          `只要地名本身，不要加說明。認不出來的就回傳空字串，不要猜。\n` +
+          names.map((name) => `- ${name}`).join("\n"),
+      },
+    ],
+  });
+  const text = response.content.find((block) => block.type === "text")?.text ?? "{}";
+  const parsed = JSON.parse(text) as { names?: { source?: string; english?: string }[] };
+  return new Map(
+    (parsed.names ?? [])
+      .filter((item) => item.source && item.english && names.includes(item.source))
+      .map((item) => [item.source!, item.english!]),
+  );
 }
 
 const round = (value: number) => Math.round(value * 1e5) / 1e5;

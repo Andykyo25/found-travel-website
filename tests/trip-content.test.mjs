@@ -272,43 +272,41 @@ test("route geo is looked up automatically and drops what it cannot trust", asyn
   ]);
   const input = routeGeoInput({ badge: "韓國", region: "SEOUL・GANGWON" }, [
     { title: "高雄國際機場→金浦國際機場" },
-    { title: "飯店→樂天世界→景福宮→北村韓屋村→同名別處→飯店" },
+    { title: "飯店→樂天世界→景福宮→北村韓屋村→明洞→南怡島→飯店" },
   ]);
   assert.equal(input.regionHint, "韓國 SEOUL GANGWON");
 
+  const kr = (lat, lng) => ({ lat, lng, country: "kr" });
   const places = {
-    高雄國際機場: [22.577, 120.35],
-    金浦國際機場: [37.558, 126.794],
-    樂天世界: [37.511, 127.098],
-    景福宮: [37.5796, 126.977],
-    北村韓屋村: [37.5826, 126.983],
-    同名別處: [35.0, 135.0],
+    高雄國際機場: [{ lat: 22.577, lng: 120.35, country: "tw" }],
+    金浦國際機場: [kr(37.558, 126.794)],
+    樂天世界: [kr(37.511, 127.098)],
+    景福宮: [kr(37.5796, 126.977)],
+    // 同名的中國地點排第一：要選行程主要國家（韓國）的那一個。
+    北村韓屋村: [{ lat: 31.2, lng: 121.4, country: "cn" }, kr(37.5826, 126.983)],
+    // 中文查不到，英文查得到。
+    "Myeong-dong": [kr(37.5636, 126.9826)],
+    // 中文、英文都查不到：不顯示。
   };
-  const calls = [];
-  const originalFetch = globalThis.fetch;
-  process.env.GOOGLE_MAPS_API_KEY = "test-key";
-  globalThis.fetch = async (url, init) => {
-    const body = JSON.parse(init.body);
-    calls.push(String(url));
-    if (String(url).includes("places")) {
-      const name = Object.keys(places).find((key) => body.textQuery.startsWith(key));
-      const point = places[name];
-      return Response.json({ places: point ? [{ location: { latitude: point[0], longitude: point[1] } }] : [] });
-    }
-    // 樂天世界→景福宮 查不到路線（例如 Google 在該國沒有開車路線）。
-    if (body.origin.location.latLng.latitude === 37.511) return Response.json({});
-    return Response.json({ routes: [{ duration: "900s", distanceMeters: 2000, polyline: { encodedPolyline: "_p~iF~ps|U_ulLnnqC" } }] });
+  const searched = [];
+  const routed = [];
+  const providers = {
+    search: async (query) => (searched.push(query), places[query] ?? []),
+    translate: async (names) => new Map(names.map((name) => [name, name === "明洞" ? "Myeong-dong" : name === "南怡島" ? "Namiseom" : ""])),
+    drive: async (from, to) => {
+      routed.push([from.lat, to.lat]);
+      // 景福宮→北村 查不到路線：留空，不用直線硬算。
+      if (from.lat === 37.5796) return null;
+      return { minutes: 15, meters: 2000, path: [] };
+    },
   };
-  try {
-    const geo = await computeTripRouteGeo(input);
-    // 飯店不查；離其他景點太遠的同名地點丟掉。
-    assert.deepEqual(geo.days[1].points.map((point) => point && point.lat), [null, 37.511, 37.5796, 37.5826, null, null]);
-    assert.deepEqual(geo.days[1].legs.map((leg) => leg && leg.minutes), [null, null, 15, null, null]);
-    // 飛行段不查路線。
-    assert.deepEqual(geo.days[0].legs, [null]);
-    assert.equal(calls.filter((url) => url.includes("routes")).length, 2);
-  } finally {
-    globalThis.fetch = originalFetch;
-    delete process.env.GOOGLE_MAPS_API_KEY;
-  }
+  const geo = await computeTripRouteGeo(input, providers);
+  // 飯店不查。
+  assert.equal(searched.includes("飯店"), false);
+  assert.deepEqual(searched.slice(-2), ["Myeong-dong", "Namiseom"]);
+  assert.deepEqual(geo.days[1].points.map((point) => point && point.lat), [null, 37.511, 37.5796, 37.5826, 37.5636, null, null]);
+  assert.deepEqual(geo.days[1].legs.map((leg) => leg && leg.minutes), [null, 15, null, 15, null, null]);
+  // 飛行段不查路線。
+  assert.deepEqual(geo.days[0].legs, [null]);
+  assert.equal(routed.length, 3);
 });

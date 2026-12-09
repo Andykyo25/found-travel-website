@@ -29,8 +29,9 @@ export function TripRouteMap({ days }: { days: RouteMapDay[] }) {
   const map = useRef<LeafletMap | null>(null);
   const layer = useRef<LayerGroup | null>(null);
   const [day, setDay] = useState<number | "all">(() => {
-    // 預設打開第一個有兩個以上景點的日子（飛行日只有兩個機場，看不出路線）。
-    const first = days.findIndex((item) => item.stops.filter((stop) => stop.point && stop.kind === "sight").length >= 2);
+    // 預設打開第一個畫得出車程路線的日子；都沒有就找有兩個以上景點的日子（飛行日只有兩個機場，看不出路線）。
+    const withRoute = days.findIndex((item) => item.legs.some((leg) => leg.mode === "drive" && leg.path.length));
+    const first = withRoute >= 0 ? withRoute : days.findIndex((item) => item.stops.filter((stop) => stop.point && stop.kind === "sight").length >= 2);
     return first >= 0 ? first : "all";
   });
   const modes = new Set(days.flatMap((item) => item.legs.filter((leg) => leg.path.length || leg.mode === "flight").map((leg) => leg.mode)));
@@ -44,7 +45,7 @@ export function TripRouteMap({ days }: { days: RouteMapDay[] }) {
       map.current = L.map(element.current, { scrollWheelZoom: false, zoomControl: true, attributionControl: true });
       L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
         maxZoom: 18,
-        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
+        attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>・路線 <a href="https://project-osrm.org/">OSRM</a>',
       }).addTo(map.current);
       layer.current = L.layerGroup().addTo(map.current);
       setLeaflet(L);
