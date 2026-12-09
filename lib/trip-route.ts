@@ -22,7 +22,11 @@ export type MealSlot = { label: "早餐" | "午餐" | "晚餐"; text: string; in
 
 const arrow = /\s*(?:→|->|－>|➝|➜|➔|⇒|⟶|►|▶|＞|>)\s*/;
 const airportPattern = /機場|空港|airport/i;
-const hotelPattern = /^(?:返回|回到?|入住)?\s*(?:飯店|酒店|旅館|民宿|渡假村|度假村|溫泉旅館|hotel)\s*(?:休息|入住)?$/i;
+// 「飯店」「返回飯店休息」「飯店~好好休息 迎接明天…」都是沒指名的住宿。
+const hotelPattern =
+  /^(?:返回|回到?|入住)?\s*(?:(?:飯店|酒店|旅館|民宿|溫泉旅館|hotel)(?:$|\s|[~～、，,。!！（(]|休息|入住)|(?:渡假村|度假村)$)/i;
+// 「布拉格→293km→維也納」裡的距離不是停靠點。
+const distancePattern = /^約?\s*\d+(?:\.\d+)?\s*(?:km|公里|小時|分鐘?)$/i;
 
 // PDF 常見寫法。「含門票」「入園」代表會進去；「外觀」「拍照」是下車拍照；「車覽」「車遊」是不下車。
 const visitPatterns: [VisitKind, RegExp][] = [
@@ -62,7 +66,7 @@ export function parseDayStops(title: string): RouteStop[] {
   const parts = title
     .split(arrow)
     .map((part) => part.trim())
-    .filter(Boolean);
+    .filter((part) => part && !distancePattern.test(part));
   if (parts.length < 2) return [];
   return parts.map((part) => {
     const { name, note } = splitNote(part);

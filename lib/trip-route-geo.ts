@@ -14,7 +14,8 @@ import {
 } from "@/lib/trip-route";
 
 // 每日行程的座標與車程全自動查，全部用免費的 OpenStreetMap 圖資：
-// - 座標：Nominatim 用中文名稱查；查不到就請 Claude 把名稱翻成英文再查一次。
+// - 座標：Nominatim 先用 PDF 上的中文名稱查；查不到就請 Claude 去掉宣傳字（「毛茸茸可愛小狐狸★北見狐狸村」→「北見狐狸村」）
+//   並翻成英文，兩個再各查一次。
 // - 車程：FOSSGIS 的 OSRM 路線服務（routing.openstreetmap.de，韓國也查得到）。
 // 結果存在 Bucket（trip-route/），key 是行程內容的雜湊，同一份行程只查一次；PDF 換了內容才會重查。
 // 公開伺服器的使用規則：每秒最多一次、帶可辨識的 User-Agent、結果要存起來不重複查，這裡都照做。
@@ -25,7 +26,8 @@ import {
 // - 查到的點不在這趟行程主要的國家，或離其他景點太遠（> 350 公里），多半是同名的別處，丟掉。
 // - 路線查不到就留空，不用直線距離硬算。
 
-const ROUTE_VERSION = 1;
+// 改了查詢規則就加 1，舊結果會在下一次有人看行程頁時重查。
+const ROUTE_VERSION = 2;
 const MAX_OUTLIER_KM = 350;
 const MAX_LEG_MINUTES = 12 * 60;
 const retryAfterMs = 10 * 60 * 1000;
@@ -114,7 +116,8 @@ const canLocate = (stop: RouteStop) => stop.kind !== "hotel" && searchName(stop)
 type Candidate = GeoPoint & { country: string };
 export type RouteProviders = {
   search: (query: string) => Promise<Candidate[]>;
-  translate: (names: string[], regionHint: string) => Promise<Map<string, string>>;
+  /** 回傳每個名稱整理過的地名與英文名稱；不是特定地點（例如「免稅店」）就不回傳。 */
+  translate: (names: string[], regionHint: string) => Promise<Map<string, { place: string; english: string }>>;
   drive: (from: GeoPoint, to: GeoPoint) => Promise<GeoLeg | null>;
 };
 
@@ -125,18 +128,25 @@ export async function computeTripRouteGeo(
   const daysStops = titles.map(parseDayStops);
   const names = [...new Set(daysStops.flat().filter(canLocate).map(searchName))];
 
-  // 第一輪用 PDF 上的中文名稱查；查不到的整批翻成英文再查一次。
+  // 第一輪用 PDF 上的中文名稱查；查不到的整批請 Claude 整理名稱並翻成英文，再查一次。
   const candidates = new Map<string, Candidate[]>();
   for (const name of names) candidates.set(name, await providers.search(name));
   const missing = names.filter((name) => !candidates.get(name)?.length);
   if (missing.length) {
-    const english = await providers.translate(missing, regionHint).catch((error) => {
+    const cleaned = await providers.translate(missing, regionHint).catch((error) => {
       console.error("Unable to translate stop names", error);
-      return new Map<string, string>();
+      return new Map<string, { place: string; english: string }>();
     });
     for (const name of missing) {
-      const query = english.get(name)?.trim();
-      if (query) candidates.set(name, await providers.search(query));
+      const { place = "", english = "" } = cleaned.get(name) ?? {};
+      for (const query of [place, english]) {
+        if (!query.trim() || query.trim() === name) continue;
+        const found = await providers.search(query.trim());
+        if (found.length) {
+          candidates.set(name, found);
+          break;
+        }
+      }
     }
   }
 
@@ -173,7 +183,9 @@ export function pickCandidates(candidates: Map<string, Candidate[]>, daysStops: 
   const votes = new Map<string, number>();
   for (const [name, list] of candidates) {
     if (!sightNames.has(name)) continue;
-    for (const country of new Set(list.map((item) => item.country))) votes.set(country, (votes.get(country) ?? 0) + 1);
+    // 每個名稱只用最像的第一筆投票，同名的其他國家地點不算。
+    const country = list[0]?.country;
+    if (country) votes.set(country, (votes.get(country) ?? 0) + 1);
   }
   const main = [...votes].sort((a, b) => b[1] - a[1])[0]?.[0];
   const located = new Map<string, GeoPoint | null>();
@@ -213,16 +225,23 @@ async function politely<T>(task: () => Promise<T>): Promise<T> {
   return task();
 }
 
-async function getJson(url: string) {
-  const response = await politely(() =>
-    fetch(url, { headers: { "User-Agent": userAgent(), Accept: "application/json" }, signal: AbortSignal.timeout(15_000) }),
-  );
-  // 被限流或伺服器出錯要整批重試，不能存成「查不到」。
-  if (response.status === 429 || response.status === 403 || response.status >= 500) {
-    throw new Error(`OSM ${response.status} ${url.split("?")[0]}`);
+async function getJson(url: string): Promise<unknown> {
+  // 被限流、伺服器出錯或連線逾時：等一下重試一次；還是失敗就整批之後再查，不能存成「查不到」。
+  for (let attempt = 1; ; attempt++) {
+    try {
+      const response = await politely(() =>
+        fetch(url, { headers: { "User-Agent": userAgent(), Accept: "application/json" }, signal: AbortSignal.timeout(15_000) }),
+      );
+      if (response.status === 429 || response.status === 403 || response.status >= 500) {
+        throw new Error(`OSM ${response.status} ${url.split("?")[0]}`);
+      }
+      if (!response.ok) return null;
+      return (await response.json()) as unknown;
+    } catch (error) {
+      if (attempt >= 2) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 5_000));
+    }
   }
-  if (!response.ok) return null;
-  return (await response.json()) as unknown;
 }
 
 export function osmProviders(): RouteProviders {
@@ -254,14 +273,14 @@ export function osmProviders(): RouteProviders {
   };
 }
 
-/** 中文景點名稱翻成地圖上查得到的英文名稱。沒設 ANTHROPIC_API_KEY 就不翻。 */
-async function translateWithClaude(names: string[], regionHint: string): Promise<Map<string, string>> {
+/** 整理景點名稱並翻成英文，讓地圖查得到。沒設 ANTHROPIC_API_KEY 就不做。 */
+async function translateWithClaude(names: string[], regionHint: string): Promise<Map<string, { place: string; english: string }>> {
   if (!process.env.ANTHROPIC_API_KEY?.trim()) return new Map();
   const { default: Anthropic } = await import("@anthropic-ai/sdk");
-  const client = new Anthropic({ timeout: 20_000, maxRetries: 1 });
+  const client = new Anthropic({ timeout: 30_000, maxRetries: 1 });
   const response = await client.messages.create({
     model: "claude-haiku-5-5",
-    max_tokens: 2000,
+    max_tokens: 4000,
     output_config: {
       effort: "low",
       format: {
@@ -273,8 +292,8 @@ async function translateWithClaude(names: string[], regionHint: string): Promise
               type: "array",
               items: {
                 type: "object",
-                properties: { source: { type: "string" }, english: { type: "string" } },
-                required: ["source", "english"],
+                properties: { source: { type: "string" }, place: { type: "string" }, english: { type: "string" } },
+                required: ["source", "place", "english"],
                 additionalProperties: false,
               },
             },
@@ -287,19 +306,24 @@ async function translateWithClaude(names: string[], regionHint: string): Promise
     messages: [
       {
         role: "user",
-        content:
-          `以下是旅行團行程裡的景點名稱（地區：${regionHint || "不明"}）。請給每個名稱在 OpenStreetMap 上最可能查得到的英文名稱，` +
-          `只要地名本身，不要加說明。認不出來的就回傳空字串，不要猜。\n` +
-          names.map((name) => `- ${name}`).join("\n"),
+        content: [
+          `以下是旅行團行程 PDF 裡的停靠點文字（地區：${regionHint || "不明"}），常夾著宣傳字，例如「毛茸茸可愛小狐狸★北見狐狸村」。`,
+          "請為每一個回傳：",
+          "- place：文字裡真正的地點名稱（中文），去掉形容詞、符號、括號說明，例如「北見狐狸村」。有好幾個地點時只取第一個。",
+          "- english：這個地點在 OpenStreetMap 上最可能查得到的英文名稱，只要地名本身。",
+          "如果文字不是一個特定地點（例如「免稅店」「人氣彩妝保養品名店」「市區觀光」），或你認不出來，兩個都回傳空字串，不要猜。",
+          "",
+          ...names.map((name) => `- ${name}`),
+        ].join("\n"),
       },
     ],
   });
   const text = response.content.find((block) => block.type === "text")?.text ?? "{}";
-  const parsed = JSON.parse(text) as { names?: { source?: string; english?: string }[] };
+  const parsed = JSON.parse(text) as { names?: { source?: string; place?: string; english?: string }[] };
   return new Map(
     (parsed.names ?? [])
-      .filter((item) => item.source && item.english && names.includes(item.source))
-      .map((item) => [item.source!, item.english!]),
+      .filter((item) => item.source && names.includes(item.source) && (item.place?.trim() || item.english?.trim()))
+      .map((item) => [item.source!, { place: item.place?.trim() ?? "", english: item.english?.trim() ?? "" }]),
   );
 }
 
