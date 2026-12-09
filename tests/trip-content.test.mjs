@@ -272,7 +272,8 @@ test("route geo is looked up automatically and drops what it cannot trust", asyn
   ]);
   const input = routeGeoInput({ badge: "韓國", region: "SEOUL・GANGWON" }, [
     { title: "高雄國際機場→金浦國際機場" },
-    { title: "飯店→樂天世界→景福宮→北村韓屋村→明洞→南怡島→飯店" },
+    { title: "飯店→樂天世界→景福宮→北村韓屋村→明洞→南怡島→毛茸茸可愛小狐狸★北見狐狸村→免稅店→返回飯店休息" },
+    { title: "布拉格→293km→維也納" },
   ]);
   assert.equal(input.regionHint, "韓國 SEOUL GANGWON");
 
@@ -287,12 +288,25 @@ test("route geo is looked up automatically and drops what it cannot trust", asyn
     // 中文查不到，英文查得到。
     "Myeong-dong": [kr(37.5636, 126.9826)],
     // 中文、英文都查不到：不顯示。
+    // 宣傳字去掉後的名稱查得到。
+    北見狐狸村: [kr(37.6, 127.0)],
   };
   const searched = [];
   const routed = [];
   const providers = {
     search: async (query) => (searched.push(query), places[query] ?? []),
-    translate: async (names) => new Map(names.map((name) => [name, name === "明洞" ? "Myeong-dong" : name === "南怡島" ? "Namiseom" : ""])),
+    translate: async (names) =>
+      new Map(
+        names.flatMap((name) =>
+          name === "明洞"
+            ? [[name, { place: "明洞", english: "Myeong-dong" }]]
+            : name === "南怡島"
+              ? [[name, { place: "南怡島", english: "Namiseom" }]]
+              : name.includes("北見狐狸村")
+                ? [[name, { place: "北見狐狸村", english: "Kitakitsune Farm" }]]
+                : [],
+        ),
+      ),
     drive: async (from, to) => {
       routed.push([from.lat, to.lat]);
       // 景福宮→北村 查不到路線：留空，不用直線硬算。
@@ -303,10 +317,16 @@ test("route geo is looked up automatically and drops what it cannot trust", asyn
   const geo = await computeTripRouteGeo(input, providers);
   // 飯店不查。
   assert.equal(searched.includes("飯店"), false);
-  assert.deepEqual(searched.slice(-2), ["Myeong-dong", "Namiseom"]);
-  assert.deepEqual(geo.days[1].points.map((point) => point && point.lat), [null, 37.511, 37.5796, 37.5826, 37.5636, null, null]);
-  assert.deepEqual(geo.days[1].legs.map((leg) => leg && leg.minutes), [null, 15, null, 15, null, null]);
+  // 名稱一樣的（明洞）不重查；整理後的名稱先查，查不到才查英文。
+  assert.ok(searched.includes("Myeong-dong") && searched.includes("Namiseom") && searched.includes("北見狐狸村"));
+  assert.equal(searched.includes("Kitakitsune Farm"), false);
+  assert.deepEqual(geo.days[1].points.map((point) => point && point.lat), [null, 37.511, 37.5796, 37.5826, 37.5636, null, 37.6, null, null]);
+  assert.deepEqual(geo.days[1].legs.map((leg) => leg && leg.minutes), [null, 15, null, 15, null, null, null, null]);
+  // 「293km」不是停靠點。
+  assert.equal(geo.days[2].points.length, 2);
   // 飛行段不查路線。
   assert.deepEqual(geo.days[0].legs, [null]);
   assert.equal(routed.length, 3);
+  // 返回飯店休息算住宿，不查。
+  assert.equal(searched.includes("返回飯店休息"), false);
 });
