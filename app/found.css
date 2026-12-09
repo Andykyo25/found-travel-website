@@ -584,10 +584,52 @@ html[data-intro="skip"] .fh-intro { display: none; }
 .trip-day-more summary::after { content: "+"; font: 300 18px/1 var(--f-sans); transition: transform 0.3s var(--f-ease); }
 .trip-day-more[open] summary::after { transform: rotate(45deg); }
 .trip-day-more p { font-size: 15px; line-height: 1.9; }
-.trip-day-facts { display: flex; flex-wrap: wrap; gap: 8px 28px; margin: 16px 0 0; font-size: 14px; }
-.trip-day-facts div { display: flex; gap: 10px; }
-.trip-day-facts dt { color: var(--f-moss); font-weight: 700; letter-spacing: 0.08em; }
-.trip-day-facts dd { margin: 0; color: var(--f-ink-2); }
+/* 每日行程時間軸：停靠點、預估車程、餐食與住宿 */
+.trip-icon { flex: none; width: 1.05em; height: 1.05em; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.trip-day-title { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; }
+.trip-pace { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; background: var(--f-mist); color: var(--f-forest-3); font: 500 12.5px/1.5 var(--f-sans); letter-spacing: 0.04em; white-space: nowrap; }
+.trip-pace.is-moderate { background: var(--f-sand); color: var(--f-clay); }
+.trip-pace.is-long { background: #f6e7dc; color: #8a4b26; }
+.trip-pace.is-flight { background: transparent; border: 1px solid var(--f-line); color: var(--f-ink-3); }
+.trip-day-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(220px, 1fr); gap: 18px clamp(20px, 4vw, 56px); margin-top: 18px; }
+.trip-day-grid .trip-day-side { padding-top: 2px; }
+.trip-day-side { display: grid; align-content: start; gap: 14px; margin-top: 14px; }
+.trip-day-grid .trip-day-side { margin-top: 0; }
+.trip-route { margin: 0; padding: 0; list-style: none; }
+.trip-route-stop { position: relative; display: grid; grid-template-columns: 30px minmax(0, 1fr); column-gap: 12px; }
+.trip-route-stop:not(:last-child)::before { content: ""; position: absolute; left: 14.5px; top: 30px; bottom: 0; border-left: 1.5px solid var(--f-line); }
+.trip-route-stop:has(.trip-route-leg.is-flight)::before { border-left-style: dashed; }
+.trip-route-dot { display: grid; place-items: center; width: 30px; height: 30px; border: 1.5px solid var(--f-moss); border-radius: 50%; background: var(--f-paper); color: var(--f-moss); font-size: 15px; }
+.trip-route-stop.is-hotel .trip-route-dot, .trip-route-stop.is-airport .trip-route-dot { border-color: var(--f-line); color: var(--f-ink-3); }
+.trip-route-name { align-self: center; color: var(--f-ink); font: 500 16px/1.5 var(--f-serif); }
+.trip-route-stop.is-hotel .trip-route-name { color: var(--f-ink-3); font: 400 14px/1.5 var(--f-sans); }
+.trip-route-name small { display: block; color: var(--f-ink-3); font: 400 12.5px/1.5 var(--f-sans); }
+.trip-route-leg { grid-column: 2; display: flex; align-items: center; gap: 6px; min-height: 22px; padding: 4px 0 8px; color: var(--f-clay); font: 500 12.5px/1.4 var(--f-sans); letter-spacing: 0.04em; }
+.trip-route-leg.is-empty { min-height: 14px; padding: 0; }
+.trip-route-leg.is-flight { color: var(--f-ink-3); }
+.trip-day-fact { display: grid; gap: 6px; }
+.trip-day-fact-label { display: inline-flex; align-items: center; gap: 6px; color: var(--f-moss); font: 700 12.5px/1.4 var(--f-sans); letter-spacing: 0.12em; }
+.trip-meals { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+.trip-meals li { display: grid; grid-template-columns: 3em minmax(0, 1fr); gap: 8px; color: var(--f-ink); font-size: 14.5px; line-height: 1.6; }
+.trip-meals b { color: var(--f-ink-3); font-weight: 500; font-size: 13px; }
+.trip-meals li.is-off span { color: var(--f-ink-3); }
+.trip-day-body .trip-day-hotel, .trip-day-body .trip-day-meals-raw { margin: 0; color: var(--f-ink); font-size: 14.5px; line-height: 1.7; }
+.trip-pace-overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 18px clamp(24px, 4vw, 64px); margin: 0 0 28px; padding: clamp(18px, 2.4vw, 28px); border: 1px solid var(--f-line); border-radius: 18px; background: rgba(255, 255, 255, 0.5); }
+.trip-pace-head h3 { margin: 0; font: 500 18px/1.5 var(--f-serif); }
+.trip-pace-head p { margin: 8px 0 0; color: var(--f-ink-2); font-size: 14px; line-height: 1.85; }
+.trip-pace-head b { color: var(--f-ink); }
+.trip-pace-bars { display: grid; gap: 8px; align-content: center; margin: 0; padding: 0; list-style: none; }
+.trip-pace-bars li { display: grid; grid-template-columns: 2.6em minmax(0, 1fr) 7.5em; align-items: center; gap: 12px; font: 500 13px/1.4 var(--f-sans); }
+.trip-pace-day { color: var(--f-ink-3); letter-spacing: 0.08em; }
+.trip-pace-track { height: 8px; border-radius: 999px; background: var(--f-sand); overflow: hidden; }
+.trip-pace-track span { display: block; height: 100%; border-radius: inherit; background: var(--f-moss); }
+.trip-pace-bars .is-moderate .trip-pace-track span { background: #b0975f; }
+.trip-pace-bars .is-long .trip-pace-track span { background: #c07a4a; }
+.trip-pace-value { color: var(--f-ink-2); text-align: right; }
+.trip-pace-bars .is-flight .trip-pace-value, .trip-pace-bars .is-unknown .trip-pace-value { color: var(--f-ink-3); font-weight: 400; }
+@media (max-width: 860px) {
+  .trip-day-grid, .trip-pace-overview { grid-template-columns: 1fr; }
+}
 .trip-cost-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(20px, 4vw, 64px); }
 .trip-cost-grid h3, .trip-notes h3 { margin: 0 0 12px; font: 500 15px/1.4 var(--f-sans); letter-spacing: 0.08em; }
 .trip-cost-grid ul, .trip-notes ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }

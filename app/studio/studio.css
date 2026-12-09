@@ -364,3 +364,14 @@
 .inquiry-table th[scope="row"] small { display: block; margin-top: 4px; color: var(--muted); font-size: 12.5px; font-weight: 400; word-break: break-all; }
 .inquiry-table td { text-align: right; font-variant-numeric: tabular-nums; }
 .inquiry-table thead th:not(:first-child) { text-align: right; }
+
+/* 預估車程：每天的路線，段落之間填分鐘數 */
+.trip-drive-editor { display: grid; gap: 10px; margin: 0 0 8px; padding: 0; list-style: none; }
+.trip-drive-editor > li { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 10px; background: #fff; }
+.trip-drive-editor-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
+.trip-drive-editor-head small { color: var(--muted); }
+.trip-drive-editor-route { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.trip-drive-editor-step { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.trip-drive-editor-stop { padding: 3px 10px; border-radius: 999px; background: #f1eee4; font-size: 13.5px; }
+.trip-drive-editor-leg { display: inline-flex; align-items: center; gap: 4px; color: #7a6540; font-size: 12.5px; }
+.trip-drive-editor-leg input { width: 4.2em; padding: 3px 6px; text-align: right; }

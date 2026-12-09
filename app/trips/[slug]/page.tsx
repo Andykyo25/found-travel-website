@@ -176,7 +176,7 @@ export default async function TripPage({ params }: PageProps) {
           </dl>
         </section>
 
-        <TripItinerary itinerary={itinerary} />
+        <TripItinerary itinerary={itinerary} driveMinutes={trip.driveMinutes} />
 
         {plans.length > 0 ? (
           <section className="trip-plans-section" id="plans">

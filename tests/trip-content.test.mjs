@@ -138,7 +138,7 @@ test("every public link to a trip goes through tripPath, and old /dates/<id> lin
   for (const source of files.slice(0, 5)) assert.doesNotMatch(source, /\/dates\/\$\{/);
   assert.match(files[5], /permanentRedirect\(tripPath\(trip\)\)/);
   assert.match(files[6], /permanentRedirect\(tripPath\(trip\)\)/);
-  assert.match(files[6], /<TripItinerary itinerary=\{itinerary\} \/>/);
+  assert.match(files[6], /<TripItinerary itinerary=\{itinerary\} driveMinutes=\{trip.driveMinutes\} \/>/);
   // 常見問題是「自動問答 + 業務寫的問答」合起來，所以傳進去的不是原本的 trip。
   assert.match(files[6], /<TripNotes trip=\{\{ notes: trip\.notes, faqs \}\} \/>/);
   assert.match(files[7], /"\/trips\/:path\*"/);
@@ -223,4 +223,42 @@ test("the startup rewrite saves through the normal path, keeps history and does 
   exists = false;
   assert.equal(await runSummaryRewrites(), 0);
   assert.equal(puts.length, 2);
+});
+
+test("day titles become a route with estimated drive times", async () => {
+  const { dayRoute, dayDriveTotal, dayPace, parseMeals, normalizeDriveMinutes } = await import("../lib/trip-route.ts");
+  const title = "飯店→樂天世界(含門票)→採草莓體驗(每人一杯約 300G)→晨靜樹木園+星光花園→飯店";
+  const route = dayRoute({ title }, [60, 45, 70, 90]);
+  assert.deepEqual(
+    route.stops.map((stop) => [stop.name, stop.kind, stop.note]),
+    [
+      ["飯店", "hotel", ""],
+      ["樂天世界", "sight", "含門票"],
+      ["採草莓體驗", "sight", "每人一杯約 300G"],
+      ["晨靜樹木園+星光花園", "sight", ""],
+      ["飯店", "hotel", ""],
+    ],
+  );
+  assert.equal(dayDriveTotal(route), 265);
+  assert.equal(dayPace(route), "moderate");
+  // 有一段沒填就不算合計，避免少報拉車時間。
+  assert.equal(dayDriveTotal(dayRoute({ title }, [60, 45])), null);
+  assert.equal(dayPace(dayRoute({ title: "高雄國際機場→金浦國際機場" }, [150])), "flight");
+  assert.deepEqual(dayRoute({ title: "自由活動" }, [30]).stops, []);
+
+  assert.deepEqual(parseMeals("早：— 午：— 晚：—").map((meal) => meal.included), [false, false, false]);
+  assert.deepEqual(
+    parseMeals("早：飯店內用 午：方便遊玩 敬請自理 晚：春川炒雞排+金玉炒飯").map((meal) => [meal.label, meal.text, meal.included]),
+    [
+      ["早餐", "飯店內用", true],
+      ["午餐", "方便遊玩 敬請自理", false],
+      ["晚餐", "春川炒雞排+金玉炒飯", true],
+    ],
+  );
+  assert.deepEqual(parseMeals("螃蟹吃到飽"), []);
+
+  assert.deepEqual(normalizeDriveMinutes({ 1: [150], 2: ["60", -5, 9999, 0], 0: [10], x: [1], 3: [0] }), { 1: [150], 2: [60, 0, 1440] });
+  const trip = normalizeSiteContent({ ...defaultSiteContent, trips: [{ ...baseTrip, driveMinutes: { 2: [60, 45] } }] }).trips[0];
+  assert.deepEqual(trip.driveMinutes, { 2: [60, 45] });
+  assert.equal("driveMinutes" in normalizeSiteContent({ ...defaultSiteContent, trips: [baseTrip] }).trips[0], false);
 });
