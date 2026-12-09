@@ -172,3 +172,25 @@ test("departure notes decide full, almost full and open, and full ones sort last
   const departures = [{ date: "2099-01-01", note: "額滿" }, { date: "2099-02-01", note: "即將額滿" }];
   assert.deepEqual(bookableDepartures(departures, 0).map((item) => item.date), ["2099-02-01"]);
 });
+
+test("region dropdown and category tabs stay consistent", async () => {
+  const { regionCategories, withTripCategory, withTripRegion } = await import("../lib/trip-filters.ts");
+  const map = regionCategories([
+    { region: "沙巴", badge: "海島" },
+    { region: "紐約", badge: "美洲" },
+    { region: "峇里島", badge: "海島" },
+    { region: "峇里島", badge: "東南亞" },
+  ]);
+  const base = { month: "", budget: "", category: "美洲", region: "" };
+  // 選了不屬於目前分類的目的地：分類換成該目的地唯一的分類。
+  assert.deepEqual(withTripRegion(base, "沙巴", map), { ...base, region: "沙巴", category: "海島" });
+  // 目的地有多個分類：回到「全部」。
+  assert.equal(withTripRegion(base, "峇里島", map).category, "");
+  // 屬於目前分類就保留分類。
+  assert.equal(withTripRegion(base, "紐約", map).category, "美洲");
+  // 切換分類頁籤：目的地不屬於新分類就清掉，屬於就保留。
+  const sabah = { ...base, category: "海島", region: "沙巴" };
+  assert.deepEqual(withTripCategory(sabah, "美洲", map), { ...sabah, category: "美洲", region: "" });
+  assert.equal(withTripCategory(sabah, "海島", map).region, "沙巴");
+  assert.equal(withTripCategory(sabah, "", map).region, "沙巴");
+});
