@@ -7,7 +7,6 @@ import { applyTourFeed } from "@/lib/tour-feed-overlay";
 import { getTourFeedState } from "@/lib/tour-feed-store";
 import { applyDrivePdfs, isDriveFileId } from "@/lib/drive-pdf";
 import { isFeedProductKey } from "./tour-feed-match";
-import { normalizeDriveMinutes, type TripDriveMinutes } from "./trip-route";
 import { getDrivePdfState } from "@/lib/drive-pdf-store";
 import { isPublicEmail, isPublicTelephone } from "@/lib/trip-validation";
 import { cache } from "react";
@@ -82,8 +81,6 @@ export type Trip = {
   excludes?: string;
   notes?: string;
   faqs?: TripFaq[];
-  /** 每日行程各段的預估車程（分鐘），後台填寫；行程頁標示為預估。 */
-  driveMinutes?: TripDriveMinutes;
   featured: boolean;
   badge: string;
   region: string;
@@ -519,7 +516,6 @@ export function normalizeSiteContent(value: unknown): SiteContent {
     const excludes = safeOptionalString(source.excludes, 3000);
     const notes = safeOptionalString(source.notes, 3000);
     const faqs = normalizeFaqs(source.faqs);
-    const driveMinutes = normalizeDriveMinutes(source.driveMinutes);
 
     return [
       {
@@ -534,7 +530,6 @@ export function normalizeSiteContent(value: unknown): SiteContent {
         ...(excludes ? { excludes } : {}),
         ...(notes ? { notes } : {}),
         ...(faqs.length ? { faqs } : {}),
-        ...(Object.keys(driveMinutes).length ? { driveMinutes } : {}),
         featured: typeof source.featured === "boolean" ? source.featured : true,
         badge: safeString(source.badge, fallback.badge, 40),
         region: safeString(source.region, fallback.region, 60),

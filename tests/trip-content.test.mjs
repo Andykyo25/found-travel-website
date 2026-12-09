@@ -138,7 +138,7 @@ test("every public link to a trip goes through tripPath, and old /dates/<id> lin
   for (const source of files.slice(0, 5)) assert.doesNotMatch(source, /\/dates\/\$\{/);
   assert.match(files[5], /permanentRedirect\(tripPath\(trip\)\)/);
   assert.match(files[6], /permanentRedirect\(tripPath\(trip\)\)/);
-  assert.match(files[6], /<TripItinerary itinerary=\{itinerary\} driveMinutes=\{trip.driveMinutes\} \/>/);
+  assert.match(files[6], /<TripItinerary itinerary=\{itinerary\} routeGeo=\{routeGeo\} mapSource=\{`\$\{tripPath\(trip\)\}\/route-map`\} \/>/);
   // 常見問題是「自動問答 + 業務寫的問答」合起來，所以傳進去的不是原本的 trip。
   assert.match(files[6], /<TripNotes trip=\{\{ notes: trip\.notes, faqs \}\} \/>/);
   assert.match(files[7], /"\/trips\/:path\*"/);
@@ -225,26 +225,31 @@ test("the startup rewrite saves through the normal path, keeps history and does 
   assert.equal(puts.length, 2);
 });
 
-test("day titles become a route with estimated drive times", async () => {
-  const { dayRoute, dayDriveTotal, dayPace, parseMeals, normalizeDriveMinutes } = await import("../lib/trip-route.ts");
-  const title = "飯店→樂天世界(含門票)→採草莓體驗(每人一杯約 300G)→晨靜樹木園+星光花園→飯店";
-  const route = dayRoute({ title }, [60, 45, 70, 90]);
+test("day titles become a route; visit type only comes from the PDF wording", async () => {
+  const { dayRoute, dayDriveSummary, parseDayStops, parseMeals } = await import("../lib/trip-route.ts");
+  const title = "飯店→樂天世界(含門票)→採草莓體驗(每人一杯約 300G)→南山塔(外觀)→清溪川(車覽)→飯店";
   assert.deepEqual(
-    route.stops.map((stop) => [stop.name, stop.kind, stop.note]),
+    parseDayStops(title).map((stop) => [stop.name, stop.kind, stop.visit, stop.note]),
     [
-      ["飯店", "hotel", ""],
-      ["樂天世界", "sight", "含門票"],
-      ["採草莓體驗", "sight", "每人一杯約 300G"],
-      ["晨靜樹木園+星光花園", "sight", ""],
-      ["飯店", "hotel", ""],
+      ["飯店", "hotel", null, ""],
+      ["樂天世界", "sight", "inside", "含門票"],
+      // 「體驗」沒寫入內與否，不標。
+      ["採草莓體驗", "sight", null, "每人一杯約 300G"],
+      ["南山塔", "sight", "photo", "外觀"],
+      ["清溪川", "sight", "window", "車覽"],
+      ["飯店", "hotel", null, ""],
     ],
   );
-  assert.equal(dayDriveTotal(route), 265);
-  assert.equal(dayPace(route), "moderate");
-  // 有一段沒填就不算合計，避免少報拉車時間。
-  assert.equal(dayDriveTotal(dayRoute({ title }, [60, 45])), null);
-  assert.equal(dayPace(dayRoute({ title: "高雄國際機場→金浦國際機場" }, [150])), "flight");
-  assert.deepEqual(dayRoute({ title: "自由活動" }, [30]).stops, []);
+  const leg = (minutes) => ({ minutes, meters: minutes * 800, path: [] });
+  const geo = { points: [], legs: [null, leg(50), leg(70), leg(20), null] };
+  // 只缺往返飯店：顯示合計並註明。
+  assert.deepEqual(dayDriveSummary(dayRoute({ title }, geo)), { minutes: 140, complete: false, hotelOnlyMissing: true });
+  // 缺景點之間的段落：hotelOnlyMissing 為 false，前台不顯示合計。
+  assert.equal(dayDriveSummary(dayRoute({ title }, { points: [], legs: [null, leg(50), null, leg(20), null] })).hotelOnlyMissing, false);
+  // 沒有任何查到的資料：不顯示。
+  assert.equal(dayDriveSummary(dayRoute({ title }, undefined)), null);
+  assert.equal(dayRoute({ title: "高雄國際機場→金浦國際機場" }, undefined).legs[0].mode, "flight");
+  assert.deepEqual(parseDayStops("自由活動"), []);
 
   assert.deepEqual(parseMeals("早：— 午：— 晚：—").map((meal) => meal.included), [false, false, false]);
   assert.deepEqual(
@@ -256,9 +261,54 @@ test("day titles become a route with estimated drive times", async () => {
     ],
   );
   assert.deepEqual(parseMeals("螃蟹吃到飽"), []);
+});
 
-  assert.deepEqual(normalizeDriveMinutes({ 1: [150], 2: ["60", -5, 9999, 0], 0: [10], x: [1], 3: [0] }), { 1: [150], 2: [60, 0, 1440] });
-  const trip = normalizeSiteContent({ ...defaultSiteContent, trips: [{ ...baseTrip, driveMinutes: { 2: [60, 45] } }] }).trips[0];
-  assert.deepEqual(trip.driveMinutes, { 2: [60, 45] });
-  assert.equal("driveMinutes" in normalizeSiteContent({ ...defaultSiteContent, trips: [baseTrip] }).trips[0], false);
+test("route geo is looked up automatically and drops what it cannot trust", async () => {
+  const { computeTripRouteGeo, decodePolyline, routeGeoInput } = await import("../lib/trip-route-geo.ts");
+  assert.deepEqual(decodePolyline("_p~iF~ps|U_ulLnnqC_mqNvxq`@"), [
+    [38.5, -120.2],
+    [40.7, -120.95],
+    [43.252, -126.453],
+  ]);
+  const input = routeGeoInput({ badge: "韓國", region: "SEOUL・GANGWON" }, [
+    { title: "高雄國際機場→金浦國際機場" },
+    { title: "飯店→樂天世界→景福宮→北村韓屋村→同名別處→飯店" },
+  ]);
+  assert.equal(input.regionHint, "韓國 SEOUL GANGWON");
+
+  const places = {
+    高雄國際機場: [22.577, 120.35],
+    金浦國際機場: [37.558, 126.794],
+    樂天世界: [37.511, 127.098],
+    景福宮: [37.5796, 126.977],
+    北村韓屋村: [37.5826, 126.983],
+    同名別處: [35.0, 135.0],
+  };
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  process.env.GOOGLE_MAPS_API_KEY = "test-key";
+  globalThis.fetch = async (url, init) => {
+    const body = JSON.parse(init.body);
+    calls.push(String(url));
+    if (String(url).includes("places")) {
+      const name = Object.keys(places).find((key) => body.textQuery.startsWith(key));
+      const point = places[name];
+      return Response.json({ places: point ? [{ location: { latitude: point[0], longitude: point[1] } }] : [] });
+    }
+    // 樂天世界→景福宮 查不到路線（例如 Google 在該國沒有開車路線）。
+    if (body.origin.location.latLng.latitude === 37.511) return Response.json({});
+    return Response.json({ routes: [{ duration: "900s", distanceMeters: 2000, polyline: { encodedPolyline: "_p~iF~ps|U_ulLnnqC" } }] });
+  };
+  try {
+    const geo = await computeTripRouteGeo(input);
+    // 飯店不查；離其他景點太遠的同名地點丟掉。
+    assert.deepEqual(geo.days[1].points.map((point) => point && point.lat), [null, 37.511, 37.5796, 37.5826, null, null]);
+    assert.deepEqual(geo.days[1].legs.map((leg) => leg && leg.minutes), [null, null, 15, null, null]);
+    // 飛行段不查路線。
+    assert.deepEqual(geo.days[0].legs, [null]);
+    assert.equal(calls.filter((url) => url.includes("routes")).length, 2);
+  } finally {
+    globalThis.fetch = originalFetch;
+    delete process.env.GOOGLE_MAPS_API_KEY;
+  }
 });

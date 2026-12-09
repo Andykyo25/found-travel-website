@@ -1,35 +1,54 @@
-// 每日行程的「路線」：把「A→B→C」的標題拆成停靠點，配上後台填的預估車程，
-// 讓行程頁畫成時間軸並揭露每天實際要坐多久車。不 import 伺服器端模組，後台與前台都能用。
+// 每日行程的「路線」：把「A→B→C」的標題拆成停靠點，標出 PDF 原文寫明的參觀方式，
+// 再配上自動查到的座標與車程（lib/trip-route-geo.ts），讓行程頁畫成時間軸與地圖。
+// 查不到、PDF 沒寫的一律不顯示，不猜。不 import 伺服器端模組，前台與後台都能用。
 
 import type { TripDay } from "./site-content";
 
 export type StopKind = "airport" | "hotel" | "sight";
-export type RouteStop = { name: string; note: string; kind: StopKind };
-/** 兩個停靠點之間的移動：兩端都是機場算飛行，其他算車程。minutes 為 0 代表還沒填。 */
-export type RouteLeg = { mode: "drive" | "flight"; minutes: number };
-export type DayRoute = { stops: RouteStop[]; legs: RouteLeg[] };
-export type DayPace = "flight" | "easy" | "moderate" | "long" | "unknown";
-export type MealSlot = { label: "早餐" | "午餐" | "晚餐"; text: string; included: boolean };
+/** 入內參觀、下車拍照、車窗瀏覽、自由活動：只在 PDF 原文寫到時標示。 */
+export type VisitKind = "inside" | "photo" | "window" | "free";
+export type RouteStop = { name: string; note: string; kind: StopKind; visit: VisitKind | null };
 
-/** 行程裡每一天各段的預估車程（分鐘），key 是第幾天（從 1 開始）。 */
-export type TripDriveMinutes = Record<string, number[]>;
+/** 自動查到的座標與車程。null 代表查不到或不可信，前台不顯示。 */
+export type GeoPoint = { lat: number; lng: number };
+export type GeoLeg = { minutes: number; meters: number; path: [number, number][] };
+export type GeoDay = { points: (GeoPoint | null)[]; legs: (GeoLeg | null)[] };
+export type TripRouteGeo = { days: GeoDay[] };
+
+export type LegMode = "drive" | "flight";
+export type RouteLeg = { mode: LegMode; minutes: number | null; meters: number | null };
+export type DayRoute = { stops: (RouteStop & { point: GeoPoint | null })[]; legs: RouteLeg[] };
+export type MealSlot = { label: "早餐" | "午餐" | "晚餐"; text: string; included: boolean };
 
 const arrow = /\s*(?:→|->|－>|➝|➜|➔|⇒|⟶|►|▶|＞|>)\s*/;
 const airportPattern = /機場|空港|airport/i;
 const hotelPattern = /^(?:返回|回到?|入住)?\s*(?:飯店|酒店|旅館|民宿|渡假村|度假村|溫泉旅館|hotel)\s*(?:休息|入住)?$/i;
-const MAX_LEG_MINUTES = 24 * 60;
 
-function stopKind(name: string): StopKind {
+// PDF 常見寫法。「含門票」「入園」代表會進去；「外觀」「拍照」是下車拍照；「車覽」「車遊」是不下車。
+const visitPatterns: [VisitKind, RegExp][] = [
+  ["window", /車覽|車遊|車窗|行車途經|車上欣賞|車經/],
+  ["photo", /下車拍照|外觀|拍照留念|拍照|遠眺/],
+  ["inside", /入內|入園|含門票|門票|參觀/],
+  ["free", /自由活動|自由逛|自行參觀/],
+];
+
+export function stopKind(name: string): StopKind {
   if (airportPattern.test(name)) return "airport";
   if (hotelPattern.test(name)) return "hotel";
   return "sight";
+}
+
+/** 只看這個停靠點自己的文字（名稱＋括號），不從整段介紹推測，避免張冠李戴。 */
+export function visitKind(text: string): VisitKind | null {
+  for (const [kind, pattern] of visitPatterns) if (pattern.test(text)) return kind;
+  return null;
 }
 
 /** 「樂天世界(含門票)」→ 名稱「樂天世界」、備註「含門票」。 */
 function splitNote(raw: string): { name: string; note: string } {
   const notes: string[] = [];
   const name = raw
-    .replace(/[（(]([^（）()]*)[)）]/g, (_, inner: string) => {
+    .replace(/[（(【[]([^（）()【】[\]]*)[)）】\]]/g, (_, inner: string) => {
       if (inner.trim()) notes.push(inner.trim());
       return "";
     })
@@ -47,51 +66,55 @@ export function parseDayStops(title: string): RouteStop[] {
   if (parts.length < 2) return [];
   return parts.map((part) => {
     const { name, note } = splitNote(part);
-    return { name, note, kind: stopKind(name) };
+    const kind = stopKind(name);
+    return { name, note, kind, visit: kind === "sight" ? visitKind(part) : null };
   });
 }
 
-export function dayRoute(day: Pick<TripDay, "title">, minutes: number[] | undefined): DayRoute {
-  const stops = parseDayStops(day.title);
+/** 兩端都是機場算飛行，其他算地面交通。 */
+export function legMode(from: Pick<RouteStop, "kind">, to: Pick<RouteStop, "kind">): LegMode {
+  return from.kind === "airport" && to.kind === "airport" ? "flight" : "drive";
+}
+
+export function dayRoute(day: Pick<TripDay, "title">, geo: GeoDay | undefined): DayRoute {
+  const stops = parseDayStops(day.title).map((stop, index) => ({ ...stop, point: geo?.points[index] ?? null }));
   const legs = stops.slice(1).map((stop, index): RouteLeg => {
-    const from = stops[index];
-    const mode = from.kind === "airport" && stop.kind === "airport" ? "flight" : "drive";
-    const value = minutes?.[index] ?? 0;
-    return { mode, minutes: Number.isFinite(value) && value > 0 ? Math.round(value) : 0 };
+    const leg = geo?.legs[index] ?? null;
+    return { mode: legMode(stops[index], stop), minutes: leg?.minutes ?? null, meters: leg?.meters ?? null };
   });
   return { stops, legs };
 }
 
-/** 當天加總的車程（不含飛行）；有任何一段車程沒填就回傳 null，寧可不顯示也不要少算。 */
-export function dayDriveTotal(route: DayRoute): number | null {
-  const drives = route.legs.filter((leg) => leg.mode === "drive");
-  if (!drives.length || drives.some((leg) => !leg.minutes)) return null;
-  return drives.reduce((sum, leg) => sum + leg.minutes, 0);
-}
-
 /**
- * 當天的節奏。門檻是業務經驗值的猜測（3 小時內算輕鬆、4.5 小時內適中），之後可依客人回饋調整。
+ * 當天查得到的車程加總。往返「飯店」的段落通常查不到（PDF 寫「A 或 B 或同級」），
+ * 所以一併回傳缺了哪種段落，讓前台註明「不含往返飯店」。
  */
-export function dayPace(route: DayRoute): DayPace {
-  if (route.legs.length && route.legs.every((leg) => leg.mode === "flight")) return "flight";
-  const total = dayDriveTotal(route);
-  if (total === null) return "unknown";
-  if (total <= 180) return "easy";
-  if (total <= 270) return "moderate";
-  return "long";
+export function dayDriveSummary(route: DayRoute): { minutes: number; complete: boolean; hotelOnlyMissing: boolean } | null {
+  const drives = route.legs
+    .map((leg, index) => ({ leg, from: route.stops[index], to: route.stops[index + 1] }))
+    .filter(({ leg }) => leg.mode === "drive");
+  const known = drives.filter(({ leg }) => leg.minutes !== null);
+  if (!known.length) return null;
+  const missing = drives.filter(({ leg }) => leg.minutes === null);
+  return {
+    minutes: known.reduce((sum, { leg }) => sum + (leg.minutes ?? 0), 0),
+    complete: missing.length === 0,
+    hotelOnlyMissing: missing.every(({ from, to }) => from.kind === "hotel" || to.kind === "hotel"),
+  };
 }
 
-export const paceLabel: Record<DayPace, string> = {
-  flight: "飛行日",
-  easy: "輕鬆",
-  moderate: "適中",
-  long: "拉車較長",
-  unknown: "",
+export const visitLabel: Record<VisitKind, string> = {
+  inside: "入內參觀",
+  photo: "下車拍照",
+  window: "車窗瀏覽",
+  free: "自由活動",
 };
 
+/** 以 5 分鐘為單位，避免看起來比實際精準。 */
 export function formatMinutes(minutes: number) {
-  const hours = Math.floor(minutes / 60);
-  const rest = minutes % 60;
+  const rounded = Math.max(5, Math.round(minutes / 5) * 5);
+  const hours = Math.floor(rounded / 60);
+  const rest = rounded % 60;
   if (!hours) return `${rest} 分`;
   return rest ? `${hours} 小時 ${rest} 分` : `${hours} 小時`;
 }
@@ -115,19 +138,17 @@ export function parseMeals(text: string): MealSlot[] {
   });
 }
 
-/** 存檔前清理：只留 1–40 天、每天最多 20 段、每段 0–1440 分鐘；整天都沒填就不存。 */
-export function normalizeDriveMinutes(value: unknown): TripDriveMinutes {
-  if (!value || typeof value !== "object" || Array.isArray(value)) return {};
-  const result: TripDriveMinutes = {};
-  for (const [key, list] of Object.entries(value as Record<string, unknown>)) {
-    const day = Number(key);
-    if (!Number.isInteger(day) || day < 1 || day > 40 || !Array.isArray(list)) continue;
-    const minutes = list.slice(0, 20).map((item) => {
-      const number = typeof item === "number" ? item : Number(item);
-      return Number.isFinite(number) && number > 0 ? Math.min(Math.round(number), MAX_LEG_MINUTES) : 0;
-    });
-    while (minutes.length && !minutes[minutes.length - 1]) minutes.pop();
-    if (minutes.length) result[String(day)] = minutes;
-  }
-  return result;
+/** 存起來的查詢結果讀回來時的檢查；形狀不對就當作沒有。 */
+export function readTripRouteGeo(value: unknown): TripRouteGeo | null {
+  if (!value || typeof value !== "object" || !Array.isArray((value as TripRouteGeo).days)) return null;
+  const isPoint = (point: unknown): point is GeoPoint =>
+    !!point && typeof (point as GeoPoint).lat === "number" && typeof (point as GeoPoint).lng === "number";
+  const isLeg = (leg: unknown): leg is GeoLeg =>
+    !!leg && typeof (leg as GeoLeg).minutes === "number" && typeof (leg as GeoLeg).meters === "number" && Array.isArray((leg as GeoLeg).path);
+  return {
+    days: (value as TripRouteGeo).days.map((day) => ({
+      points: Array.isArray(day?.points) ? day.points.map((point) => (isPoint(point) ? point : null)) : [],
+      legs: Array.isArray(day?.legs) ? day.legs.map((leg) => (isLeg(leg) ? leg : null)) : [],
+    })),
+  };
 }

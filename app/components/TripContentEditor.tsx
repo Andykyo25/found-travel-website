@@ -7,7 +7,6 @@ import type { TripPdfTextStatus } from "@/lib/trip-pdf-extract";
 import { tripPdfSource } from "@/lib/trip-plans";
 import { tripPdfKeyFromDocumentUrl } from "@/lib/storage-keys";
 import { Field } from "./StudioDraft";
-import { dayDriveTotal, dayPace, dayRoute, formatMinutes, normalizeDriveMinutes, paceLabel, type TripDriveMinutes } from "@/lib/trip-route";
 
 type PdfLookup = TripPdfTextStatus | { status: "loading" };
 
@@ -151,80 +150,6 @@ function move<T>(items: T[], index: number, direction: -1 | 1) {
   const next = [...items];
   [next[index], next[target]] = [next[target], next[index]];
   return next;
-}
-
-// 每段車程（分鐘）：行程頁畫時間軸、揭露每天實際坐車多久。PDF 沒有這項資料，由業務依經驗填預估值。
-function DriveTimeEditor({
-  days,
-  value,
-  onChange,
-}: {
-  days: Pick<TripDay, "title">[];
-  value: TripDriveMinutes;
-  onChange: (next: TripDriveMinutes) => void;
-}) {
-  const setLeg = (dayIndex: number, legIndex: number, raw: string) => {
-    const key = String(dayIndex + 1);
-    const list = [...(value[key] ?? [])];
-    while (list.length <= legIndex) list.push(0);
-    list[legIndex] = Number(raw.replace(/[^0-9]/g, "")) || 0;
-    onChange(normalizeDriveMinutes({ ...value, [key]: list }));
-  };
-  const withRoutes = days.map((day, index) => ({ index, route: dayRoute(day, value[String(index + 1)]) }));
-  return (
-    <>
-      <h4>預估車程（拉車時間）</h4>
-      <p className="trip-content-intro">
-        行程頁會把「A→B→C」的當天標題畫成路線圖，並在每段之間顯示這裡填的車程，加總成「今天坐車約幾小時」。
-        PDF 沒有車程資料，請依經驗填單程分鐘數（含正常塞車、不含休息站停留）；前台會標示為預估。沒填的段落不顯示時間，當天也不會算總和。
-      </p>
-      {withRoutes.every(({ route }) => !route.stops.length) ? (
-        <p className="trip-content-intro">每日行程的標題沒有「→」，系統拆不出路線，所以沒有可以填的段落。</p>
-      ) : (
-        <ol className="trip-drive-editor">
-          {withRoutes.map(({ index, route }) => {
-            if (!route.stops.length) return null;
-            const pace = dayPace(route);
-            const total = dayDriveTotal(route);
-            return (
-              <li key={index}>
-                <div className="trip-drive-editor-head">
-                  <strong>第 {index + 1} 天</strong>
-                  <small>
-                    {pace === "flight"
-                      ? "飛行日"
-                      : total !== null
-                        ? `車程合計約 ${formatMinutes(total)}・${paceLabel[pace]}`
-                        : "還有段落沒填，前台不顯示合計"}
-                  </small>
-                </div>
-                <div className="trip-drive-editor-route">
-                  {route.stops.map((stop, stopIndex) => (
-                    <span key={stopIndex} className="trip-drive-editor-step">
-                      <span className="trip-drive-editor-stop">{stop.name}</span>
-                      {route.legs[stopIndex] ? (
-                        <label className="trip-drive-editor-leg">
-                          <span>{route.legs[stopIndex].mode === "flight" ? "飛行" : "車程"}</span>
-                          <input
-                            inputMode="numeric"
-                            value={route.legs[stopIndex].minutes || ""}
-                            placeholder="分"
-                            aria-label={`第 ${index + 1} 天 ${stop.name} 到 ${route.stops[stopIndex + 1].name} 的分鐘數`}
-                            onChange={(event) => setLeg(index, stopIndex, event.target.value)}
-                          />
-                          <span>分 →</span>
-                        </label>
-                      ) : null}
-                    </span>
-                  ))}
-                </div>
-              </li>
-            );
-          })}
-        </ol>
-      )}
-    </>
-  );
 }
 
 // 行程頁上給旅客與搜尋引擎讀的內容。全部選填；沒填的區塊前台不顯示。
@@ -395,12 +320,6 @@ export function TripContentEditor({
             ＋ 新增一天
           </button>
         </div>
-
-        <DriveTimeEditor
-          days={days.length ? days : pdfLookup?.status === "ready" ? pdfLookup.content.days : []}
-          value={trip.driveMinutes ?? {}}
-          onChange={(driveMinutes) => onChange({ driveMinutes })}
-        />
 
         <h4>費用說明與注意事項</h4>
         <div className="field-grid">

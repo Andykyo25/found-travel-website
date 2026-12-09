@@ -1,17 +1,18 @@
 import type { Trip } from "@/lib/site-content";
 import { listLines, type ResolvedItinerary } from "@/lib/trip-itinerary";
 import {
-  dayDriveTotal,
-  dayPace,
+  dayDriveSummary,
   dayRoute,
   formatMinutes,
-  paceLabel,
   parseMeals,
+  visitKind,
+  visitLabel,
   type DayRoute,
   type RouteLeg,
   type StopKind,
-  type TripDriveMinutes,
+  type TripRouteGeo,
 } from "@/lib/trip-route";
+import { TripRouteMapLoader } from "./TripRouteMapLoader";
 
 function SectionHead({ eyebrow, title, lede }: { eyebrow: string; title: string; lede?: string }) {
   return (
@@ -60,8 +61,8 @@ function dayHeadline(route: DayRoute, fallback: string) {
 }
 
 function legText(leg: RouteLeg) {
-  if (!leg.minutes) return leg.mode === "flight" ? "飛行" : "";
-  return `${leg.mode === "flight" ? "飛行" : "車程"}約 ${formatMinutes(leg.minutes)}`;
+  if (leg.mode === "flight") return "飛行";
+  return leg.minutes !== null ? `車程約 ${formatMinutes(leg.minutes)}` : "";
 }
 
 function DayTimeline({ route }: { route: DayRoute }) {
@@ -77,10 +78,12 @@ function DayTimeline({ route }: { route: DayRoute }) {
             </span>
             <span className="trip-route-name">
               {stop.name}
-              {stop.note ? <small>{stop.note}</small> : null}
+              {stop.visit ? <em className={`trip-visit is-${stop.visit}`}>{visitLabel[stop.visit]}</em> : null}
+              {/* 備註只有「含門票」「車覽」這類字時，標籤已經說了，不重複。 */}
+              {stop.note && !(stop.visit && visitKind(stop.note) === stop.visit && stop.note.length <= 6) ? <small>{stop.note}</small> : null}
             </span>
             {leg ? (
-              <span className={`trip-route-leg is-${leg.mode}${leg.minutes ? "" : " is-empty"}`}>
+              <span className={`trip-route-leg is-${leg.mode}${text ? "" : " is-empty"}`}>
                 {text ? (
                   <>
                     <Icon name={leg.mode === "flight" ? "plane" : "car"} />
@@ -111,44 +114,52 @@ function DayMeals({ meals }: { meals: string }) {
   );
 }
 
-function PaceTag({ route }: { route: DayRoute }) {
-  const pace = dayPace(route);
-  if (pace === "unknown") return null;
-  const total = dayDriveTotal(route);
+/** 當天車程合計。只在每段都查得到，或只缺往返飯店時顯示；缺景點之間的段落就不顯示，避免少報。 */
+function driveTotal(route: DayRoute) {
+  const summary = dayDriveSummary(route);
+  if (!summary || (!summary.complete && !summary.hotelOnlyMissing)) return null;
+  return { minutes: summary.minutes, note: summary.complete ? "" : "不含往返飯店" };
+}
+
+function DriveTag({ route }: { route: DayRoute }) {
+  const total = driveTotal(route);
+  if (!total) return route.legs.some((leg) => leg.mode === "flight") ? <span className="trip-pace is-flight">飛行日</span> : null;
   return (
-    <span className={`trip-pace is-${pace}`}>
-      {pace === "flight" ? paceLabel.flight : `車程約 ${formatMinutes(total ?? 0)}・${paceLabel[pace]}`}
+    <span className="trip-pace">
+      本日車程約 {formatMinutes(total.minutes)}
+      {total.note ? `（${total.note}）` : ""}
     </span>
   );
 }
 
 /** 每天坐車多久的總覽：一眼看出哪幾天比較趕，解決「走馬看花」的疑慮。 */
-function PaceOverview({ routes }: { routes: DayRoute[] }) {
-  const totals = routes.map((route) => (dayPace(route) === "flight" ? null : dayDriveTotal(route)));
-  const known = totals.filter((total): total is number => total !== null);
+function DriveOverview({ routes }: { routes: DayRoute[] }) {
+  const totals = routes.map(driveTotal);
+  const known = totals.filter((total) => total !== null);
   if (!known.length) return null;
-  const longest = Math.max(...known, 240);
-  const average = Math.round(known.reduce((sum, total) => sum + total, 0) / known.length);
+  const longest = Math.max(...known.map((total) => total.minutes), 180);
+  const hasHotelGap = known.some((total) => total.note);
   return (
     <div className="trip-pace-overview">
       <div className="trip-pace-head">
         <h3>每天坐車多久？</h3>
         <p>
-          有車程的日子平均每天約 <b>{formatMinutes(average)}</b>。時間為依過往帶團經驗預估的實際行車時間，會依路況、天候與休息站停留調整。
+          依地圖路線自動估算的開車時間，不含塞車與休息站停留{hasHotelGap ? "；標「＊」的日子不含往返飯店的路程（實際入住飯店出發前才確定）" : ""}。
+          查不到的日子不顯示。
         </p>
       </div>
       <ol className="trip-pace-bars">
         {routes.map((route, index) => {
-          const pace = dayPace(route);
           const total = totals[index];
+          const flightDay = route.legs.some((leg) => leg.mode === "flight");
           return (
-            <li key={index} className={`is-${pace}`}>
+            <li key={index} className={total ? "" : "is-empty"}>
               <span className="trip-pace-day">D{index + 1}</span>
               <span className="trip-pace-track">
-                {total !== null ? <span style={{ width: `${Math.max(4, (total / longest) * 100)}%` }} /> : null}
+                {total ? <span style={{ width: `${Math.max(4, (total.minutes / longest) * 100)}%` }} /> : null}
               </span>
               <span className="trip-pace-value">
-                {pace === "flight" ? "飛行日" : total !== null ? formatMinutes(total) : "—"}
+                {total ? `${formatMinutes(total.minutes)}${total.note ? "＊" : ""}` : flightDay ? "飛行日" : "—"}
               </span>
             </li>
           );
@@ -159,17 +170,28 @@ function PaceOverview({ routes }: { routes: DayRoute[] }) {
 }
 
 /** 每日行程與費用說明：放在方案與團期之前，旅客先看內容再選日期。 */
-export function TripItinerary({ itinerary, driveMinutes }: { itinerary: ResolvedItinerary; driveMinutes?: TripDriveMinutes }) {
+export function TripItinerary({
+  itinerary,
+  routeGeo,
+  mapSource,
+}: {
+  itinerary: ResolvedItinerary;
+  routeGeo?: TripRouteGeo | null;
+  /** 地圖資料的網址；有座標時才給，地圖捲到才載入。 */
+  mapSource?: string;
+}) {
   const { days, includes, excludes, source } = itinerary;
   if (days.length === 0 && includes.length === 0 && excludes.length === 0) return null;
-  const routes = days.map((day, index) => dayRoute(day, driveMinutes?.[String(index + 1)]));
+  const routes = days.map((day, index) => dayRoute(day, routeGeo?.days[index]));
+  const mappable = routes.some((route) => route.stops.filter((stop) => stop.point).length >= 2);
 
   return (
     <>
       {days.length > 0 ? (
         <section className="trip-plans-section trip-itinerary" id="itinerary">
           <SectionHead eyebrow="ITINERARY" title={`每日行程・${days.length} 天`} lede={itineraryNote(itinerary)} />
-          <PaceOverview routes={routes} />
+          <DriveOverview routes={routes} />
+          {mapSource && mappable ? <TripRouteMapLoader source={mapSource} days={days.length} /> : null}
           <ol className="trip-days">
             {days.map((day, index) => {
               const route = routes[index];
@@ -182,7 +204,7 @@ export function TripItinerary({ itinerary, driveMinutes }: { itinerary: Resolved
                   <div className="trip-day-body">
                     <div className="trip-day-title">
                       <h3 title={route.stops.length ? title : undefined}>{dayHeadline(route, title)}</h3>
-                      <PaceTag route={route} />
+                      <DriveTag route={route} />
                     </div>
                     <div className={route.stops.length ? "trip-day-grid" : undefined}>
                       {route.stops.length ? <DayTimeline route={route} /> : null}
