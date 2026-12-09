@@ -13,10 +13,12 @@ import {
   homepageTripOrder,
   monthOptions,
   readTripFilters,
+  regionCategories,
   shownTripCount,
   tripFilterHref,
   tripFirstCount,
   tripMoreStep,
+  withTripCategory,
 } from "@/lib/trip-filters";
 import { SiteHeader } from "./components/SiteHeader";
 import { JourneyAtlas } from "./components/JourneyAtlas";
@@ -85,6 +87,8 @@ export default async function Home({
   const months = monthOptions(content.trips);
   const categories = categoryOptions(content.trips);
   const regions = [...new Set(content.trips.map((trip) => trip.region))];
+  // 目的地與分類的對應：讓「目的地」下拉和分類頁籤互相連動，不會組出 0 個行程。
+  const regionMap = regionCategories(content.trips);
   const heroImage =
     content.heroImage || orderedTrips[0]?.image || "/trips/tokyo.jpg";
   const hasFilters = Boolean(
@@ -188,6 +192,7 @@ export default async function Home({
             key={`packages-${filters.month}-${filters.budget}-${filters.category}-${filters.region}-${filters.keyword}`}
             months={months}
             regions={regions}
+            regionMap={regionMap}
             filters={filters}
           />
 
@@ -195,7 +200,7 @@ export default async function Home({
             <nav className="fh-pills" aria-label="行程分類">
               <Link
                 className={`fh-pill${filters.category ? "" : " active"}`}
-                href={tripFilterHref({ ...filters, category: "" }, expandedCount)}
+                href={tripFilterHref(withTripCategory(filters, "", regionMap), expandedCount)}
                 aria-current={filters.category ? undefined : "true"}
               >
                 全部
@@ -204,7 +209,7 @@ export default async function Home({
                 <Link
                   key={category}
                   className={`fh-pill${filters.category === category ? " active" : ""}`}
-                  href={tripFilterHref({ ...filters, category }, expandedCount)}
+                  href={tripFilterHref(withTripCategory(filters, category, regionMap), expandedCount)}
                   aria-current={filters.category === category ? "true" : undefined}
                 >
                   {category}

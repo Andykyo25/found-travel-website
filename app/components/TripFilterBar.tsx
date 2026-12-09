@@ -5,6 +5,7 @@ import { useState } from "react";
 import {
   budgetBuckets,
   tripFilterHref,
+  withTripRegion,
   type MonthOption,
   type TripFilters,
 } from "@/lib/trip-filters";
@@ -61,11 +62,13 @@ function WalletIcon() {
 export function TripFilterBar({
   months,
   regions = [],
+  regionMap = {},
   filters,
   tone = "light",
 }: {
   months: MonthOption[];
   regions?: string[];
+  regionMap?: Record<string, string[]>;
   filters: TripFilters;
   tone?: "light" | "on-image";
 }) {
@@ -74,6 +77,14 @@ export function TripFilterBar({
   const [month, setMonth] = useState(filters.month);
   const [budget, setBudget] = useState(filters.budget);
   const [keyword, setKeyword] = useState(filters.keyword ?? "");
+  // 選了分類頁籤時，下拉先列該分類的目的地；選其他目的地，送出時分類會跟著換。
+  const category = filters.category;
+  const inCategory = category
+    ? regions.filter((item) => (regionMap[item] ?? []).includes(category))
+    : [];
+  const otherRegions = category
+    ? regions.filter((item) => !inCategory.includes(item))
+    : regions;
 
   return (
     <form
@@ -81,7 +92,9 @@ export function TripFilterBar({
       onSubmit={(event) => {
         event.preventDefault();
         router.push(
-          tripFilterHref({ ...filters, month, budget, region, keyword }),
+          tripFilterHref(
+            withTripRegion({ ...filters, month, budget, keyword }, region, regionMap),
+          ),
         );
       }}
     >
@@ -98,9 +111,24 @@ export function TripFilterBar({
             aria-label="目的地"
           >
             <option value="">目的地</option>
-            {regions.map((item) => (
-              <option key={item}>{item}</option>
-            ))}
+            {inCategory.length > 0 ? (
+              <>
+                <optgroup label={category}>
+                  {inCategory.map((item) => (
+                    <option key={item}>{item}</option>
+                  ))}
+                </optgroup>
+                {otherRegions.length > 0 ? (
+                  <optgroup label="其他目的地">
+                    {otherRegions.map((item) => (
+                      <option key={item}>{item}</option>
+                    ))}
+                  </optgroup>
+                ) : null}
+              </>
+            ) : (
+              otherRegions.map((item) => <option key={item}>{item}</option>)
+            )}
           </select>
         </label>
       ) : null}

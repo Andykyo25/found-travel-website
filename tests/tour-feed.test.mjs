@@ -321,6 +321,8 @@ test("sync signs in, reads plain-text files and stores only public fields", asyn
     TOUR_FEED_EMAIL: "site@example.com", TOUR_FEED_PASSWORD: "pw", TOUR_FEED_API_KEY: "key", TOUR_FEED_API_URL: "https://feed.example/",
   });
   t.mock.method(console, "error", () => {});
+  // 固定「今天」：feed 裡的團期是寫死的日期，用真實時鐘過了那幾天就會被當成已出發而少算。
+  t.mock.timers.enable({ apis: ["Date"], now });
   const written = new Map();
   t.mock.method(S3Client.prototype, "send", async (command) => {
     if (command.constructor.name === "PutObjectCommand") return void written.set(command.input.Key, command.input.Body);

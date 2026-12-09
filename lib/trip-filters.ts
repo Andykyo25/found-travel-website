@@ -92,6 +92,48 @@ export function categoryOptions(trips: Trip[]) {
   return categories;
 }
 
+/**
+ * 每個目的地（trip.region）屬於哪些分類（trip.badge）。
+ * 首頁有兩個地方能選地區：上方的「目的地」下拉和下方的分類頁籤，
+ * 兩者必須一致，否則像「沙巴」配「美洲」會篩出 0 個行程。
+ */
+export function regionCategories(trips: Pick<Trip, "region" | "badge">[]) {
+  const map: Record<string, string[]> = {};
+  for (const trip of trips) {
+    if (!trip.region) continue;
+    const list = (map[trip.region] ??= []);
+    if (trip.badge && !list.includes(trip.badge)) list.push(trip.badge);
+  }
+  return map;
+}
+
+/** 切換分類頁籤時：目的地不屬於新分類就清掉，避免組合出 0 個行程。 */
+export function withTripCategory(
+  filters: TripFilters,
+  category: string,
+  map: Record<string, string[]>,
+): TripFilters {
+  const region = filters.region ?? "";
+  const keep = !category || !region || (map[region] ?? []).includes(category);
+  return { ...filters, category, region: keep ? region : "" };
+}
+
+/**
+ * 從下拉選目的地時：目的地不屬於目前的分類，就把分類換成該目的地的分類
+ * （只有一個分類時），否則回到「全部」。
+ */
+export function withTripRegion(
+  filters: TripFilters,
+  region: string,
+  map: Record<string, string[]>,
+): TripFilters {
+  const categories = region ? (map[region] ?? []) : [];
+  if (!region || !filters.category || categories.includes(filters.category)) {
+    return { ...filters, region };
+  }
+  return { ...filters, region, category: categories.length === 1 ? categories[0] : "" };
+}
+
 export function nextDepartureLabel(trip: Trip) {
   const departures = upcomingDepartures(trip.departures);
   if (!departures.length) return "團期洽詢";
