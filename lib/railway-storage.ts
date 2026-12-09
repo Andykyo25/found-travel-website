@@ -475,6 +475,36 @@ export async function writeTripPdfTextObject(pdfKey: string, value: unknown) {
   );
 }
 
+// 每日行程自動查到的座標與車程（lib/trip-route-geo.ts）。key 是行程內容的雜湊，內容變了就是新檔。
+const tripRouteKey = (hash: string) => `trip-route/${hash.replace(/[^a-f0-9]/g, "")}.json`;
+
+export async function readTripRouteObject(hash: string): Promise<unknown | null> {
+  const storage = getClient();
+  if (!storage) throw new Error("Storage unavailable");
+  try {
+    const result = await storage.client.send(new GetObjectCommand({ Bucket: storage.config.bucket, Key: tripRouteKey(hash) }));
+    if (!result.Body) return null;
+    return JSON.parse(await result.Body.transformToString("utf-8")) as unknown;
+  } catch (error) {
+    if (isMissingObject(error)) return null;
+    throw error;
+  }
+}
+
+export async function writeTripRouteObject(hash: string, value: unknown) {
+  const storage = getClient();
+  if (!storage) throw new Error("Storage unavailable");
+  await storage.client.send(
+    new PutObjectCommand({
+      Bucket: storage.config.bucket,
+      Key: tripRouteKey(hash),
+      Body: JSON.stringify(value),
+      ContentType: "application/json; charset=utf-8",
+      CacheControl: "no-store",
+    }),
+  );
+}
+
 export async function uploadHeroImage(bytes: Uint8Array) {
   const storage = getClient();
   if (!storage) throw new Error("Storage unavailable");

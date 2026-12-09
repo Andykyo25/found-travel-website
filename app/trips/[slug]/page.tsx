@@ -6,6 +6,7 @@ import { TripItinerary, TripNotes } from "@/app/components/TripDetails";
 import { resolveTripItinerary } from "@/lib/trip-itinerary";
 import { chinaTransitNotice, findChinaTransit } from "@/lib/china-transit";
 import { getTripPdfItinerary } from "@/lib/trip-pdf-content";
+import { getTripRouteGeo, routeGeoInput } from "@/lib/trip-route-geo";
 import { JsonLd } from "@/app/components/JsonLd";
 import Link from "next/link";
 import { Fragment } from "react";
@@ -80,6 +81,8 @@ export default async function TripPage({ params }: PageProps) {
   // 後台沒手動填每日行程時，用行程 PDF 自動擷取的內容。
   const pdfItinerary = await getTripPdfItinerary(trip);
   const itinerary = resolveTripItinerary(trip, pdfItinerary);
+  // 每日路線的座標與車程：自動查、查過就存起來；還沒查好時這次先不顯示車程與地圖。
+  const routeGeo = await getTripRouteGeo(routeGeoInput(trip, itinerary.days));
   // 每日行程寫了經大陸轉機：團費旁就提醒轉機地、過夜與台胞證，不讓客人付訂後才發現。
   // 行程只寫「轉機點」時看航空：每日行程來自哪個版本的 PDF 就看那個版本，手動填的看全部版本。
   const transitAirlines = itinerary.source === "pdf" && pdfItinerary ? [pdfItinerary.airline] : plans.map((plan) => plan.airline);
@@ -176,7 +179,7 @@ export default async function TripPage({ params }: PageProps) {
           </dl>
         </section>
 
-        <TripItinerary itinerary={itinerary} />
+        <TripItinerary itinerary={itinerary} routeGeo={routeGeo} mapSource={`${tripPath(trip)}/route-map`} />
 
         {plans.length > 0 ? (
           <section className="trip-plans-section" id="plans">

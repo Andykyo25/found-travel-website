@@ -138,7 +138,7 @@ test("every public link to a trip goes through tripPath, and old /dates/<id> lin
   for (const source of files.slice(0, 5)) assert.doesNotMatch(source, /\/dates\/\$\{/);
   assert.match(files[5], /permanentRedirect\(tripPath\(trip\)\)/);
   assert.match(files[6], /permanentRedirect\(tripPath\(trip\)\)/);
-  assert.match(files[6], /<TripItinerary itinerary=\{itinerary\} \/>/);
+  assert.match(files[6], /<TripItinerary itinerary=\{itinerary\} routeGeo=\{routeGeo\} mapSource=\{`\$\{tripPath\(trip\)\}\/route-map`\} \/>/);
   // 常見問題是「自動問答 + 業務寫的問答」合起來，所以傳進去的不是原本的 trip。
   assert.match(files[6], /<TripNotes trip=\{\{ notes: trip\.notes, faqs \}\} \/>/);
   assert.match(files[7], /"\/trips\/:path\*"/);
@@ -223,4 +223,90 @@ test("the startup rewrite saves through the normal path, keeps history and does 
   exists = false;
   assert.equal(await runSummaryRewrites(), 0);
   assert.equal(puts.length, 2);
+});
+
+test("day titles become a route; visit type only comes from the PDF wording", async () => {
+  const { dayRoute, dayDriveSummary, parseDayStops, parseMeals } = await import("../lib/trip-route.ts");
+  const title = "飯店→樂天世界(含門票)→採草莓體驗(每人一杯約 300G)→南山塔(外觀)→清溪川(車覽)→飯店";
+  assert.deepEqual(
+    parseDayStops(title).map((stop) => [stop.name, stop.kind, stop.visit, stop.note]),
+    [
+      ["飯店", "hotel", null, ""],
+      ["樂天世界", "sight", "inside", "含門票"],
+      // 「體驗」沒寫入內與否，不標。
+      ["採草莓體驗", "sight", null, "每人一杯約 300G"],
+      ["南山塔", "sight", "photo", "外觀"],
+      ["清溪川", "sight", "window", "車覽"],
+      ["飯店", "hotel", null, ""],
+    ],
+  );
+  const leg = (minutes) => ({ minutes, meters: minutes * 800, path: [] });
+  const geo = { points: [], legs: [null, leg(50), leg(70), leg(20), null] };
+  // 只缺往返飯店：顯示合計並註明。
+  assert.deepEqual(dayDriveSummary(dayRoute({ title }, geo)), { minutes: 140, complete: false, hotelOnlyMissing: true });
+  // 缺景點之間的段落：hotelOnlyMissing 為 false，前台不顯示合計。
+  assert.equal(dayDriveSummary(dayRoute({ title }, { points: [], legs: [null, leg(50), null, leg(20), null] })).hotelOnlyMissing, false);
+  // 沒有任何查到的資料：不顯示。
+  assert.equal(dayDriveSummary(dayRoute({ title }, undefined)), null);
+  assert.equal(dayRoute({ title: "高雄國際機場→金浦國際機場" }, undefined).legs[0].mode, "flight");
+  assert.deepEqual(parseDayStops("自由活動"), []);
+
+  assert.deepEqual(parseMeals("早：— 午：— 晚：—").map((meal) => meal.included), [false, false, false]);
+  assert.deepEqual(
+    parseMeals("早：飯店內用 午：方便遊玩 敬請自理 晚：春川炒雞排+金玉炒飯").map((meal) => [meal.label, meal.text, meal.included]),
+    [
+      ["早餐", "飯店內用", true],
+      ["午餐", "方便遊玩 敬請自理", false],
+      ["晚餐", "春川炒雞排+金玉炒飯", true],
+    ],
+  );
+  assert.deepEqual(parseMeals("螃蟹吃到飽"), []);
+});
+
+test("route geo is looked up automatically and drops what it cannot trust", async () => {
+  const { computeTripRouteGeo, decodePolyline, routeGeoInput } = await import("../lib/trip-route-geo.ts");
+  assert.deepEqual(decodePolyline("_p~iF~ps|U_ulLnnqC_mqNvxq`@"), [
+    [38.5, -120.2],
+    [40.7, -120.95],
+    [43.252, -126.453],
+  ]);
+  const input = routeGeoInput({ badge: "韓國", region: "SEOUL・GANGWON" }, [
+    { title: "高雄國際機場→金浦國際機場" },
+    { title: "飯店→樂天世界→景福宮→北村韓屋村→明洞→南怡島→飯店" },
+  ]);
+  assert.equal(input.regionHint, "韓國 SEOUL GANGWON");
+
+  const kr = (lat, lng) => ({ lat, lng, country: "kr" });
+  const places = {
+    高雄國際機場: [{ lat: 22.577, lng: 120.35, country: "tw" }],
+    金浦國際機場: [kr(37.558, 126.794)],
+    樂天世界: [kr(37.511, 127.098)],
+    景福宮: [kr(37.5796, 126.977)],
+    // 同名的中國地點排第一：要選行程主要國家（韓國）的那一個。
+    北村韓屋村: [{ lat: 31.2, lng: 121.4, country: "cn" }, kr(37.5826, 126.983)],
+    // 中文查不到，英文查得到。
+    "Myeong-dong": [kr(37.5636, 126.9826)],
+    // 中文、英文都查不到：不顯示。
+  };
+  const searched = [];
+  const routed = [];
+  const providers = {
+    search: async (query) => (searched.push(query), places[query] ?? []),
+    translate: async (names) => new Map(names.map((name) => [name, name === "明洞" ? "Myeong-dong" : name === "南怡島" ? "Namiseom" : ""])),
+    drive: async (from, to) => {
+      routed.push([from.lat, to.lat]);
+      // 景福宮→北村 查不到路線：留空，不用直線硬算。
+      if (from.lat === 37.5796) return null;
+      return { minutes: 15, meters: 2000, path: [] };
+    },
+  };
+  const geo = await computeTripRouteGeo(input, providers);
+  // 飯店不查。
+  assert.equal(searched.includes("飯店"), false);
+  assert.deepEqual(searched.slice(-2), ["Myeong-dong", "Namiseom"]);
+  assert.deepEqual(geo.days[1].points.map((point) => point && point.lat), [null, 37.511, 37.5796, 37.5826, 37.5636, null, null]);
+  assert.deepEqual(geo.days[1].legs.map((leg) => leg && leg.minutes), [null, 15, null, 15, null, null]);
+  // 飛行段不查路線。
+  assert.deepEqual(geo.days[0].legs, [null]);
+  assert.equal(routed.length, 3);
 });
