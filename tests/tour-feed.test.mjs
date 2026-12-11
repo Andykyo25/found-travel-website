@@ -49,6 +49,26 @@ test("parses dates, prices and status from tour lines without keeping private co
   for (const secret of ["王小明", "甲", "利潤", "促銷", "30+38", "1113"]) assert.equal(serialized.includes(secret), false, secret);
 });
 
+test("skips flight-only (Ｔ=), mini-group (迷=) and charter (特=) lines, which are not bookable tours", () => {
+  // 仿照峴港動態檔；人數與姓名欄是虛構的。
+  const danang = `■****峴  港****▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆▆
+   精  彩：六天  定*  備註:            機位  餘  人數:
+   DAD7IT0121A6  299  +10(票+15-----)  ＝50  20  １甲4---------------------●
+   DAD7IT0123A6  127  Ｔ=(Ｔ120-----)    ＝50  --  ＝----------------------●
+   ====IT0123B6  289  ---(----------)  ＝30  25  １------------------------●
+   DAD7IT0114B6  286  迷=(Ｔ120Ｌ100)    ＝10  --  ＝(乙10)-----------------●
+   DAD7IT0115B6  286迷=(Ｔ120Ｌ100)    ＝10  --  ＝-----------------------●
+ 五 DAD7IT0302A5  117  Ｔ=(Ｔ110-----)  ＝30  --  ＝-----------------------●
+   DAD7IT0213A6  340  特=(Ｔ123Ｌ137)    ＝20  --  ＝-----------------------●
+   DAD7IT0325A6  299歡-10(票-10-----)  ＝50  40  １-----------------------●
+`;
+  const [group] = parseTourFeed(danang, new Date("2026-12-11T00:00:00Z"));
+  assert.deepEqual(
+    group.departures.map((departure) => [departure.code, departure.price, departure.variant]),
+    [["DAD7IT0121A6", 29900, ""], ["DAD7IT0123B6", 28900, ""], ["DAD7IT0325A6", 29900, "歡"]],
+  );
+});
+
 test("reads the product list of each region", () => {
   assert.deepEqual(groups[0].regionProducts, ["特惠", "超值", "滑雪", "冰柱節", "冰釣"]);
   assert.deepEqual(groups[1].regionProducts, ["克斯", "羅浮敦"]);

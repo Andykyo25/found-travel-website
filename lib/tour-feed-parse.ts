@@ -96,6 +96,13 @@ function parseOverviewName(line: string): string | null {
 const tourLinePattern =
   /^(.{0,10}?)([A-Z]{3}\d|={4})([A-Z0-9]{2})(\d{4})([A-Z])(\d)\s*([^\s\d+\-(]?)\s*(\d{3,4})([^\s\d+\-(]?)/;
 
+/**
+ * 價格後面那欄平常是利潤調整（「-30(票-35-----)」「歡-40(…)」）。寫成「Ｔ=(Ｔ120-----)」的是純機票，
+ * 「迷=(Ｔ120Ｌ100)」是迷你團、「特=(Ｔ123Ｌ137)」是特包團的機票＋地接價：都不是旅客能報名的團，不列入團期。
+ * 團號前的「特」（「特SEL6ZE1205A5」）是另一種等級的團，跟這裡無關。
+ */
+const notTourPattern = /^\s*(T|迷|特)\s*=/;
+
 function resolveYear(lastDigit: number, today: Date) {
   const base = today.getFullYear();
   for (let year = base - 1; year < base + 9; year += 1) if (year % 10 === lastDigit) return year;
@@ -167,6 +174,8 @@ export function parseTourFeed(text: string, today = new Date()): TourFeedGroup[]
     const prefix = head.startsWith("=") ? lastPrefix : head;
     if (!prefix) continue;
     if (!head.startsWith("=")) lastPrefix = head;
+    // 標記有時緊貼價格（「286迷=(…」會被當成價格旁的單字標記），所以連同它一起看。
+    if (notTourPattern.test(fullWidthToHalf(after + line.slice(whole.length)))) continue;
 
     const month = Number(monthDay.slice(0, 2));
     const day = Number(monthDay.slice(2));
