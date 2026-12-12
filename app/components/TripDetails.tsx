@@ -58,6 +58,29 @@ function dayHeadline(route: DayRoute, fallback: string) {
 
 const legText = (leg: RouteLeg) => (leg.mode === "flight" ? "飛行" : "");
 
+/**
+ * 住宿常是「A 或 B 或 C … 或同級」的長清單（PDF 抽取內容），
+ * 整段攤開會變成文字牆；候選超過 3 間時先收起來，
+ * 摘要留第一間與間數，完整文字仍在 DOM 裡，搜尋引擎一樣讀得到。
+ */
+function DayHotel({ hotel }: { hotel: string }) {
+  const options = hotel
+    .split(/或/)
+    .map((option) => option.trim())
+    .filter((option) => option && option !== "同級");
+  if (options.length <= 3) {
+    return <p className="trip-day-hotel">{hotel}</p>;
+  }
+  return (
+    <details className="trip-day-more">
+      <summary>
+        {options[0]} 等 {options.length} 間或同級，展開看全部
+      </summary>
+      <p className="trip-day-hotel">{hotel}</p>
+    </details>
+  );
+}
+
 function DayTimeline({ route }: { route: DayRoute }) {
   return (
     <ol className="trip-route" aria-label="當天路線">
@@ -155,7 +178,7 @@ export function TripItinerary({ itinerary }: { itinerary: ResolvedItinerary }) {
                               <Icon name="bed" />
                               住宿
                             </span>
-                            <p className="trip-day-hotel">{day.hotel}</p>
+                            <DayHotel hotel={day.hotel} />
                           </div>
                         ) : null}
                       </div>

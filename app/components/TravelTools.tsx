@@ -68,6 +68,14 @@ export function TravelTools({ destination }: { destination: Destination }) {
       longitude: String(selected.longitude),
       currency: selected.currency,
     });
+    // 後端已有上游逾時，但自家 API 或代理層卡住（例如冷啟動）時
+    // fetch 本身不會結束，畫面會無限停在「正在取得…」；
+    // 前端再加一層逾時，逾時就走既有的 unavailable 顯示。
+    let timedOut = false;
+    const timeout = window.setTimeout(() => {
+      timedOut = true;
+      controller.abort();
+    }, 10_000);
 
     fetch(`/api/travel-tools?${params}`, { signal: controller.signal })
       .then((response) => {
@@ -78,13 +86,21 @@ export function TravelTools({ destination }: { destination: Destination }) {
         setDataState({ requestKey, status: "ready", data: result });
       })
       .catch((error: unknown) => {
-        if (error instanceof DOMException && error.name === "AbortError") {
+        if (
+          error instanceof DOMException &&
+          error.name === "AbortError" &&
+          !timedOut
+        ) {
           return;
         }
         setDataState({ requestKey, status: "unavailable", data: null });
-      });
+      })
+      .finally(() => window.clearTimeout(timeout));
 
-    return () => controller.abort();
+    return () => {
+      window.clearTimeout(timeout);
+      controller.abort();
+    };
   }, [requestKey, selected.currency, selected.latitude, selected.longitude]);
 
   const localTime = useMemo(

@@ -92,7 +92,12 @@ export function PackageCard({
 
       {departures.length > 0 ? (
         <Link className="fh-card-dates" href={tripPath(trip)} aria-label={`查看${trip.title}出發時間`}>
-          查看全部 {departures.length} 個出發日 <span aria-hidden="true">→</span>
+          {/* 團期很多時直接寫總數（例如 171、217）看起來像灌水，
+              改說每月皆有團期；最近出發日上方 meta 已有顯示。 */}
+          {departures.length > 30
+            ? "查看全部出發日（每月皆有團期）"
+            : `查看全部 ${departures.length} 個出發日`}{" "}
+          <span aria-hidden="true">→</span>
         </Link>
       ) : null}
 
