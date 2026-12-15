@@ -22,14 +22,6 @@ export const travelerReviews = [
     sourceUrl: "https://maps.app.goo.gl/nP5GAjTX7cKuUS4f8",
   },
   {
-    author: "林愛珠雅富",
-    rating: 5,
-    journey: "張家界・八日旅行",
-    title: "從旅展的初次相遇，到安心出發。",
-    summary: "比較多家旅行社後，旅客選擇了專業、有耐心的 Yui；行前解說、提醒與疑問回覆的細心，讓這趟張家界之旅更安心。",
-    sourceUrl: "https://maps.app.goo.gl/vbvTX31oP7sFAUpDA",
-  },
-  {
     author: "永勝泰",
     rating: 5,
     journey: "釜山・員工旅遊",

@@ -18,7 +18,6 @@ const slugByCategory: Record<string, string> = {
   東南亞: "southeast-asia",
   海島: "islands",
   港澳: "hong-kong-macau",
-  中國: "china",
   歐洲: "europe",
   東歐: "eastern-europe",
   北歐: "northern-europe",

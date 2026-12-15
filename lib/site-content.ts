@@ -9,6 +9,7 @@ import { applyDrivePdfs, isDriveFileId } from "@/lib/drive-pdf";
 import { isFeedProductKey } from "./tour-feed-match";
 import { getDrivePdfState } from "@/lib/drive-pdf-store";
 import { isPublicEmail, isPublicTelephone } from "@/lib/trip-validation";
+import { listedTrips } from "@/lib/withdrawn-trips";
 import { cache } from "react";
 import {
   readSiteContentObject,
@@ -774,7 +775,8 @@ async function forVisitors(content: SiteContent): Promise<SiteContent> {
   const [feed, pdfs] = await Promise.all([getTourFeedState(), getDrivePdfState()]);
   const withPdfs = applyDrivePdfs(content, pdfs.state, pdfs.links);
   const shown = applyAutoPrices(applyTourFeed(withPdfs, feed.snapshot, feed.links, today), today);
-  return { ...shown, trips: shown.trips.map((trip) => {
+  // 下架分類（lib/withdrawn-trips.ts）的行程在這裡拿掉，前台每一頁都讀不到。
+  return { ...shown, trips: listedTrips(shown.trips).map((trip) => {
     if (!trip.feedProductKey && !trip.plans.some((plan) => plan.driveFileId)) return trip;
     const publicTrip = { ...trip };
     delete publicTrip.feedProductKey;

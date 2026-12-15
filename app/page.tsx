@@ -54,8 +54,8 @@ function Arrow({ direction = "right" }: { direction?: "right" | "up-right" | "do
   );
 }
 
-// 首頁信任區塊的三則旅客回饋：比較後選擇 Yui、長輩同行、陪家人第一次出國。完整摘要在關於我們。
-const homeReviews = ["張家界・八日旅行", "九州・家庭旅行", "陪家人第一次出國"]
+// 首頁信任區塊的三則旅客回饋：員工旅遊、長輩同行、陪家人第一次出國。完整摘要在關於我們。
+const homeReviews = ["釜山・員工旅遊", "九州・家庭旅行", "陪家人第一次出國"]
   .map((journey) => travelerReviews.find((review) => review.journey === journey))
   .filter((review) => review !== undefined);
 

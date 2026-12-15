@@ -101,18 +101,6 @@ export const travelDestinations: TravelDestination[] = [
     plugTypes: "G",
   },
   {
-    id: "cn-shanghai",
-    label: "中國・上海",
-    city: "上海",
-    timezone: "Asia/Shanghai",
-    currency: "CNY",
-    latitude: 31.2304,
-    longitude: 121.4737,
-    voltage: "220V",
-    frequency: "50Hz",
-    plugTypes: "A / C / I",
-  },
-  {
     id: "fr-paris",
     label: "法國・巴黎",
     city: "巴黎",

@@ -83,15 +83,14 @@ const filmRows = [
     { src: "/about/yui-mount-fuji.jpg", alt: "Yui 在湖畔，背後是白雪覆頂的富士山", tag: "日本富士山" },
     { src: "/about/yui-bangkok-wat-arun.jpg", alt: "Yui 在曼谷河畔，對岸是點燈的鄭王廟", tag: "泰國曼谷" },
     { src: "/about/yui-matterhorn.jpg", alt: "Yui 在湖邊，背後是倒映在水面的馬特洪峰", tag: "瑞士馬特洪峰" },
-    { src: "/about/yui-shanghai-bund.jpg", alt: "Yui 在上海外灘夜晚的街頭，遠方是東方明珠塔", tag: "上海外灘" },
     { src: "/about/yui-ginkgo.jpg", alt: "Yui 坐在滿地金黃的銀杏落葉上", tag: "秋天的銀杏" },
+    { src: "/about/yui-canal-town.jpg", alt: "Yui 在越南富國島的橋上，背後是運河與彩色的歐式街屋", tag: "越南富國島" },
   ],
   [
     { src: "/about/yui-san-francisco.jpg", alt: "Yui 坐在欄杆上，背後是舊金山金門大橋", tag: "舊金山金門大橋" },
     { src: "/about/yui-busan-sky-capsule.jpg", alt: "Yui 在釜山海岸的天空膠囊列車車廂裡", tag: "韓國釜山" },
     { src: "/about/yui-tokyo-disneyland.jpg", alt: "Yui 在東京迪士尼樂園的城堡前", tag: "東京迪士尼" },
     { src: "/about/yui-cruise.jpg", alt: "Yui 在郵輪上和穿船長服的米奇合照", tag: "郵輪旅行" },
-    { src: "/about/yui-canal-town.jpg", alt: "Yui 在越南富國島的橋上，背後是運河與彩色的歐式街屋", tag: "越南富國島" },
   ],
 ];
 
