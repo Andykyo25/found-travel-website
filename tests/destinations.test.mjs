@@ -71,7 +71,7 @@ test("descriptions are plain text and social tags are complete", () => {
 
 test("every live destination has a guide, and FAQs add trip lengths and custom groups", async () => {
   const { destinationFaqs, destinationGuide, guidedDestinationSlugs, tripLengthSummary } = await import("../lib/destination-guides.ts");
-  const live = ["japan", "korea", "vietnam", "southeast-asia", "islands", "china", "eastern-europe", "northern-europe", "central-europe", "western-europe", "southern-europe", "middle-east-africa", "americas", "australia-new-zealand", "cruises"];
+  const live = ["japan", "korea", "vietnam", "southeast-asia", "islands", "eastern-europe", "northern-europe", "central-europe", "western-europe", "southern-europe", "middle-east-africa", "americas", "australia-new-zealand", "cruises"];
   for (const slug of live) {
     const guide = destinationGuide(slug);
     assert.ok(guide, `${slug} 沒有指南`);
@@ -154,7 +154,7 @@ test("region pages merge the free-form region text and only index regions with e
   assert.equal(primary("korea", "釜山・首爾"), "busan");
   assert.equal(primary("vietnam", "峴港・北越"), "da-nang");
   assert.equal(primary("southeast-asia", "沙巴・汶萊"), "sabah");
-  assert.equal(primary("china", "南疆"), "xinjiang");
+  assert.equal(primary("china", "南疆"), null, "大陸線已下架，不再有地區頁");
   assert.equal(primary("vietnam", "越南全覽"), null);
   assert.equal(primary("japan", "首爾"), null, "只比對同一個目的地底下的地區");
 

@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { publishedNews } from "@/lib/news";
 import { getSiteContentWithMeta } from "@/lib/site-content";
+import { listedTrips } from "@/lib/withdrawn-trips";
 import { getSiteOrigin } from "@/lib/site-url";
 import { tripPath } from "@/lib/trip-values";
 import { tripDestinations } from "@/lib/destinations";
@@ -15,7 +16,9 @@ export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const origin = await getSiteOrigin();
-  const { content, meta } = await getSiteContentWithMeta();
+  const { content: saved, meta } = await getSiteContentWithMeta();
+  // 下架分類的行程不送進索引（前台也讀不到）。
+  const content = { ...saved, trips: listedTrips(saved.trips) };
   const lastModified = meta.updatedAt ? new Date(meta.updatedAt) : new Date();
 
   // 只列出還有未來團期的月份，避免把空頁面送進索引。

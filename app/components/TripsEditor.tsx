@@ -12,6 +12,7 @@ import type {
 import { parseDepartureDate, formatDepartureDate, upcomingDepartures, formatPrice, cleanTripSlug, typingTripSlug, tripPath } from "@/lib/trip-values";
 import { TripContentEditor } from "./TripContentEditor";
 import { suggestTripSlug, uniqueTripSlug } from "@/lib/trip-slug";
+import { isWithdrawnTrip } from "@/lib/withdrawn-trips";
 import { addDepartureBatch, type DepartureBatchRow } from "@/lib/departure-batch";
 import { firstUnfinishedTrip, tripDraftProblems } from "@/lib/trip-validation";
 import {
@@ -866,6 +867,7 @@ export function TripsEditor({
                     {tripCover(trip)}
                     <span className="studio-trip-card-order" title="網站上的順序">{index + 1}</span>
                     {tripDirty(trip) ? <span className="studio-trip-dirty">未儲存</span> : null}
+                    {isWithdrawnTrip(trip) ? <span className="studio-trip-dirty" title="大陸線依公司要求下架，前台不顯示">已下架</span> : null}
                   </span>
                   <span className="studio-trip-card-body">
                     <strong className="studio-trip-card-title">{trip.title || "（尚未命名的新行程）"}</strong>
@@ -982,6 +984,7 @@ export function TripsEditor({
             <h2>{trip.title || "（尚未命名的新行程）"}</h2>
             <div className="trip-detail-chips">
               {tripDirty(trip) ? <span className="studio-trip-dirty">未儲存</span> : null}
+              {isWithdrawnTrip(trip) ? <span className="studio-trip-dirty" title="大陸線依公司要求下架，前台不顯示">已下架・前台不顯示</span> : null}
               {issues.length ? (
                 issues.map((issue) => (
                   <span className="studio-trip-issue" key={issue}>
@@ -1057,7 +1060,7 @@ export function TripsEditor({
             </Field>
             <Field
               label="分類標籤"
-              hint="首頁會用它做成篩選分類，例如：日本、韓國、北歐。"
+              hint="首頁會用它做成篩選分類，例如：日本、韓國、北歐。分類是「中國」的行程已下架，前台不顯示。"
             >
               <input
                 required
