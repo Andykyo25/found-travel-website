@@ -4,6 +4,8 @@ import { siteDescription } from "@/lib/structured-data";
 import { FoundMotion } from "./components/FoundMotion";
 import { PwaClient } from "./components/PwaClient";
 import { InquiryTracker } from "./components/InquiryTracker";
+import { GoogleAnalytics } from "./components/GoogleAnalytics";
+import { gaMeasurementId } from "@/lib/analytics";
 import { display, latin, serif } from "./fonts";
 import "./globals.css";
 import "./editorial.css";
@@ -56,6 +58,7 @@ export default function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
+  const measurementId = gaMeasurementId();
   return (
     <html
       lang="zh-Hant"
@@ -76,6 +79,7 @@ export default function RootLayout({
         <FoundMotion />
         <PwaClient />
         <InquiryTracker />
+        {measurementId ? <GoogleAnalytics measurementId={measurementId} /> : null}
       </body>
     </html>
   );
