@@ -339,6 +339,22 @@ export async function readTripPdfInfo(key: string): Promise<{ filename: string; 
   }
 }
 
+/** 刪掉行程 PDF 和它的擷取文字；本來就不存在的也算成功。 */
+export async function deleteTripPdfs(keys: readonly string[]) {
+  const storage = getClient();
+  if (!storage) throw new Error("Storage unavailable");
+  const objects = keys.filter(isTripPdfKey).flatMap((key) => [key, tripPdfTextKey(key)]);
+  for (let index = 0; index < objects.length; index += 1000) {
+    const result = await storage.client.send(
+      new DeleteObjectsCommand({
+        Bucket: storage.config.bucket,
+        Delete: { Objects: objects.slice(index, index + 1000).map((Key) => ({ Key })), Quiet: true },
+      }),
+    );
+    if (result.Errors?.length) throw new Error(`Unable to delete ${result.Errors.length} trip PDF objects`);
+  }
+}
+
 export type TripPdfCleanupResult = {
   deleted: number;
   protectedRecent: number;

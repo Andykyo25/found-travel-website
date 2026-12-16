@@ -6,6 +6,7 @@ import {
   orphanedTripPdfDecision,
   orphanPdfGracePeriodMs,
   tripPdfKeyFromDocumentUrl,
+  tripPdfKeysIn,
 } from "../lib/storage-keys.ts";
 
 const uuid = "123e4567-e89b-12d3-a456-426614174000";
@@ -92,4 +93,17 @@ test("orphan PDF cleanup protects references and recent unpublished uploads", ()
     }),
     "delete",
   );
+});
+
+test("finds trip PDFs written either URL-encoded (site content) or plain (Drive sync record)", () => {
+  const encoded = `trip-pdfs/1760000000000-${uuid}.pdf`;
+  const plain = `trip-pdfs/1770000000000-${uuid}.pdf`;
+  const text = JSON.stringify({
+    documentUrl: `/api/trip-pdf?key=trip-pdfs%2F1760000000000-${uuid}.pdf`,
+    lower: `/api/trip-pdf?key=trip-pdfs%2f1760000000000-${uuid}.pdf`,
+    pdfKey: plain,
+    notAKey: "trip-pdfs/1760000000000-not-a-uuid.pdf",
+  });
+  assert.deepEqual([...tripPdfKeysIn(text)].sort(), [encoded, plain]);
+  assert.equal(tripPdfKeysIn("").size, 0);
 });
