@@ -6,6 +6,7 @@ import { getSiteOrigin } from "@/lib/site-url";
 import { socialMetadata } from "@/lib/page-metadata";
 import { breadcrumbJsonLd, telephoneHref } from "@/lib/structured-data";
 import { complaintHotline, complaintHours, privacyPolicyPath, privacyPolicyUpdatedAt } from "@/lib/consumer-protection";
+import { gaMeasurementId } from "@/lib/analytics";
 import { JsonLd } from "@/app/components/JsonLd";
 import { SiteHeader } from "@/app/components/SiteHeader";
 import { SiteFooter } from "@/app/components/SiteFooter";
@@ -71,7 +72,8 @@ const complaintSteps = [
 
 type PolicySection = { id: string; title: string; body: ReactNode };
 
-function policySections(companyName: string): PolicySection[] {
+// analytics：網站有沒有裝 GA4（NEXT_PUBLIC_GA_MEASUREMENT_ID），說明文字跟著實際狀況切換。
+function policySections(companyName: string, analytics: boolean): PolicySection[] {
   return [
     {
       id: "scope",
@@ -99,7 +101,7 @@ function policySections(companyName: string): PolicySection[] {
           <div><dt>使用「AI 幫我找旅行」</dt><dd>您選擇的目的地、同行對象、想要的旅行、出發月份、出發機場與預算，以及您在「還有什麼小心願」填寫的文字。這些條件與文字會傳送給本公司委託的 AI 服務（Anthropic 公司的 Claude），用來從本網站的行程中挑選推薦並寫出推薦理由，不會傳送您的姓名、電話、旅行方式或人數；請勿在該欄位填寫姓名、電話、證件號碼等個人資料。這些內容只有在您送出聯絡表單時，才會連同表單交給業務專員。</dd></div>
           <div><dt>透過 LINE 諮詢</dt><dd>您的 LINE 顯示名稱，以及您傳送給我們的訊息內容。</dd></div>
           <div><dt>報名參團</dt><dd>由業務專員另行辦理時蒐集：中英文姓名、身分證統一編號、出生年月日、性別、護照資料、聯絡電話、地址、Email、緊急聯絡人，以及飲食、健康或行動協助等特殊需求；辦理簽證時另依各國規定所需的資料；付款時的匯款或交易紀錄。</dd></div>
-          <div><dt>網站自動紀錄</dt><dd>主機服務的連線紀錄（IP 位址、瀏覽器類型、造訪時間與頁面），以及「點擊諮詢按鈕」等操作的匿名次數統計（只記錄頁面與時間，不含可識別您身分的資料）。</dd></div>
+          <div><dt>網站自動紀錄</dt><dd>主機服務的連線紀錄（IP 位址、瀏覽器類型、造訪時間與頁面），以及「點擊諮詢按鈕」等操作的匿名次數統計（只記錄頁面與時間，不含可識別您身分的資料）。{analytics ? "另以 Google Analytics 統計網站瀏覽情形，說明見下方「Cookie 與瀏覽器儲存」。" : null}</dd></div>
         </dl>
         <p>您可以自由選擇是否提供個人資料。聯絡表單上標示「*」的欄位，是我們回覆您所必需；若不提供，我們可能無法與您聯繫。報名時若不提供訂位、保險或簽證所需的資料，將無法為您完成該項服務。</p>
       </>,
@@ -110,7 +112,7 @@ function policySections(companyName: string): PolicySection[] {
       body: <dl className={styles.dataList}>
         <div><dt>期間</dt><dd>自蒐集時起至蒐集目的消失為止；依法令（例如稅務、會計規定）或契約需要保存者，保存至該期限屆滿。只諮詢而未報名的聯絡資料，不會用於本次諮詢以外的目的，您也可以隨時要求刪除。</dd></div>
         <div><dt>地區</dt><dd>中華民國境內、您所參加行程的目的地及轉機國家或地區，以及本公司委託之雲端服務與 AI 服務主機所在地。</dd></div>
-        <div><dt>對象</dt><dd>本公司（含總公司及分公司）；為完成旅遊服務所必要的合作業者，例如航空公司、飯店、當地接待旅行社、遊覽車與餐廳、保險公司、簽證代辦機構；本公司委託的雲端主機、通訊服務（如 LINE）與 AI 服務（如 Anthropic）供應商；以及依法有權調閱的政府機關。</dd></div>
+        <div><dt>對象</dt><dd>本公司（含總公司及分公司）；為完成旅遊服務所必要的合作業者，例如航空公司、飯店、當地接待旅行社、遊覽車與餐廳、保險公司、簽證代辦機構；本公司委託的雲端主機、通訊服務（如 LINE）、{analytics ? "網站分析服務（如 Google）、" : null}AI 服務（如 Anthropic）供應商；以及依法有權調閱的政府機關。</dd></div>
         <div><dt>方式</dt><dd>以自動化或非自動化方式，在前述目的的必要範圍內處理及利用。本公司不會出售、出租或交換您的個人資料。</dd></div>
       </dl>,
     },
@@ -127,7 +129,11 @@ function policySections(companyName: string): PolicySection[] {
       title: "Cookie 與瀏覽器儲存",
       body: <>
         <p>本網站使用瀏覽器的本機儲存空間（localStorage、sessionStorage），只用來記住網站偏好，例如開場動畫是否已播放、優惠視窗是否已關閉，以及「加到手機主畫面」提示的狀態。這些資料存在您的裝置上，不會用來辨識您的身分。</p>
-        <p>本網站目前未使用第三方廣告追蹤或分析 Cookie。部分頁面會載入外部圖片，或連結至 LINE、Google 地圖等服務，這些服務可能依其政策設定 Cookie。您可以在瀏覽器設定中清除或封鎖上述資料，網站主要功能仍可正常使用。</p>
+        {analytics ? <>
+          <p>本網站使用 Google Analytics（Google 公司提供的網站分析服務），統計瀏覽人數、造訪的頁面、從哪裡連到本網站、使用的裝置類型，以及「點擊 LINE 諮詢」「送出聯絡表單」的次數，用來了解哪些行程與內容對旅客有幫助。Google Analytics 會在您的瀏覽器設定 Cookie（例如 _ga），並把上述瀏覽資料傳送至 Google 處理；聯絡表單填寫的姓名、電話與諮詢內容不會傳給 Google。本網站已關閉 Google 信號與廣告個人化功能，這些資料不會用於廣告投放。</p>
+          <p>若不希望被統計，您可以安裝 Google 提供的<a href="https://tools.google.com/dlpage/gaoptout?hl=zh-TW" target="_blank" rel="noopener noreferrer">Google Analytics 停用瀏覽器外掛程式</a>，或在瀏覽器封鎖 Cookie，網站功能不受影響。</p>
+          <p>本網站未使用第三方廣告追蹤 Cookie。部分頁面會載入外部圖片，或連結至 LINE、Google 地圖等服務，這些服務可能依其政策設定 Cookie。您可以在瀏覽器設定中清除或封鎖上述資料，網站主要功能仍可正常使用。</p>
+        </> : <p>本網站目前未使用第三方廣告追蹤或分析 Cookie。部分頁面會載入外部圖片，或連結至 LINE、Google 地圖等服務，這些服務可能依其政策設定 Cookie。您可以在瀏覽器設定中清除或封鎖上述資料，網站主要功能仍可正常使用。</p>}
       </>,
     },
     {
@@ -165,7 +171,7 @@ function policySections(companyName: string): PolicySection[] {
 
 export default async function PrivacyPage() {
   const [content, origin] = await Promise.all([getSiteContent(), getSiteOrigin()]);
-  const sections = policySections(content.companyName);
+  const sections = policySections(content.companyName, gaMeasurementId() !== null);
 
   return <>
   <main className={styles.page}>

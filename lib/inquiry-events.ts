@@ -1,5 +1,6 @@
 // 詢問來源統計：記下客人在哪一頁按了 LINE、從哪一頁送出聯絡表單。
-// 只記「哪一種、哪一頁、哪一天」，不記任何個人資料、IP 或網址參數，也不用第三方追蹤。
+// 只記「哪一種、哪一頁、哪一天」，不記任何個人資料、IP 或網址參數，存在自己的儲存空間、不經第三方。
+// 有裝 GA4 時，recordInquiry 另外送一筆不含個資的 generate_lead 事件給 GA（見 lib/analytics.ts）。
 // 這裡都是純函式（前後台共用、可測試），寫入儲存空間在 app/api/inquiry-events。
 
 export const inquiryKinds = ["line", "form"] as const;
@@ -73,6 +74,8 @@ export function summarizeInquiryEvents(keys: string[]) {
 
 /** 前台呼叫：送出一筆紀錄，失敗就算了，不影響客人操作。 */
 export function recordInquiry(kind: InquiryKind, path = window.location.pathname) {
+  // GA 建議的詢問事件名稱；在 GA 後台把 generate_lead 設成「關鍵事件」就能看轉換。method 是 line 或 form。
+  window.gtag?.("event", "generate_lead", { method: kind });
   void fetch("/api/inquiry-events", {
     method: "POST",
     headers: { "content-type": "application/json" },
