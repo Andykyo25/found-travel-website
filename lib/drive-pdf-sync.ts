@@ -1,8 +1,9 @@
 import "server-only";
 import { createHash } from "node:crypto";
-import { getSiteContentWithMeta, type Trip, type TripPlan } from "./site-content";
-import { isRailwayStorageConfigured, readTripPdfInfo, readTripPdfObject, uploadTripPdf } from "./railway-storage";
-import { tripPdfKeyFromDocumentUrl } from "./storage-keys";
+import { getSiteContentWithMeta, type SiteContent, type Trip, type TripPlan } from "./site-content";
+import { deleteTripPdfs, isRailwayStorageConfigured, readTripPdfInfo, readTripPdfObject, uploadTripPdf } from "./railway-storage";
+import { tripPdfKeyFromDocumentUrl, tripPdfKeysIn } from "./storage-keys";
+import { isWithdrawnTrip, listedTrips } from "./withdrawn-trips";
 import { isTourFeedConfigured, listFeedFiles, openFeedSession, TourFeedError } from "./tour-feed-sync";
 import {
   autoLinkPlan,
@@ -17,6 +18,7 @@ import {
   isDriveFileId,
   resolveBySiblings,
   siteDocumentTime,
+  staleDrivePdfKeys,
   uploadedAtFromKey,
   type DriveFile,
   type DrivePdfLinks,
@@ -361,9 +363,9 @@ async function settlePlan(job: PlanJob, linked: Linked, context: PlanContext): P
   };
 }
 
-/** 依行程分組；業務設定「不要連動」的方案不留紀錄。 */
+/** 依行程分組；業務設定「不要連動」的方案不留紀錄。已下架的行程不同步，免得一直下載前台看不到的 PDF。 */
 function planJobs(trips: Trip[], links: DrivePdfLinks): PlanJob[][] {
-  return trips
+  return listedTrips(trips)
     .map((trip) =>
       trip.plans.flatMap((plan) => {
         if (plan.documentType !== "pdf") return [];
@@ -376,6 +378,26 @@ function planJobs(trips: Trip[], links: DrivePdfLinks): PlanJob[][] {
 }
 
 const reviewStatuses = new Set(["ambiguous", "site-newer", "failed"]);
+
+/**
+ * 紀錄存好之後，刪掉已經沒人用的「從 Drive 換上去的 PDF」（被新版取代、方案不再同步、行程下架）。
+ * 官網內容提到的 PDF 一律保留。數量異常多時不刪；刪除失敗只記錄，不影響同步結果。
+ */
+async function removeStaleDrivePdfs(previous: Pick<DrivePdfState, "plans"> | null | undefined, next: Pick<DrivePdfState, "plans">, content: SiteContent) {
+  const { keys, tooMany } = staleDrivePdfKeys(previous, next, tripPdfKeysIn(JSON.stringify(content)));
+  if (!keys.length) return 0;
+  if (tooMany) {
+    console.error(`Drive PDF cleanup skipped: ${keys.length} replaced PDFs would be removed at once`);
+    return 0;
+  }
+  try {
+    await deleteTripPdfs(keys);
+    return keys.length;
+  } catch (error) {
+    console.error("Drive PDF cleanup failed", error);
+    return 0;
+  }
+}
 
 function fingerprintImpact(jobs: PlanJob[], previous: DrivePdfState, state: DrivePdfState, links: DrivePdfLinks, verified: Set<string>) {
   let reviewedBefore = 0, reviewedAfter = 0, clearedByHash = 0, formerlyMissing = 0;
@@ -419,7 +441,8 @@ export async function previewDriveFingerprintImpact() {
     heldFolders: held.map((folder) => folder.root), ...fingerprintImpact(jobs, state, projected, links, verified) };
 }
 
-export type DrivePdfSyncResult = { syncedAt: string; plans: number; replaced: number; problems: number; heldFolders: string[] };
+/** removed：這次刪掉的舊 PDF（被新版取代、或方案不再同步）。 */
+export type DrivePdfSyncResult = { syncedAt: string; plans: number; replaced: number; removed: number; problems: number; heldFolders: string[] };
 
 // 同步與後台的「改用 Drive 版本」都會改同一份紀錄，同一時間只做一件事。
 // 排程（instrumentation）和後台頁面是分開打包的，各有一份這個模組；
@@ -474,6 +497,7 @@ async function runSync(): Promise<DrivePdfSyncResult> {
       syncedAt: now,
       plans: entries.length,
       replaced: entries.filter((entry) => entry.replacedAt === now).length,
+      removed: await removeStaleDrivePdfs(previous, state, content),
       problems: entries.filter((entry) => entry.problem).length,
       heldFolders: held.map((folder) => folder.root),
     };
@@ -500,7 +524,9 @@ export function replacePlanWithDrive(tripId: string, planId: string): Promise<Dr
   return exclusive(async () => {
     const key = drivePlanKey(tripId, planId);
     const { content } = await getSiteContentWithMeta();
-    const plan = content.trips.find((trip) => trip.id === tripId)?.plans.find((item) => item.id === planId);
+    const trip = content.trips.find((item) => item.id === tripId);
+    if (trip && isWithdrawnTrip(trip)) throw new TourFeedError("這個行程已下架，PDF 不跟 Drive 同步");
+    const plan = trip?.plans.find((item) => item.id === planId);
     if (!plan || plan.documentType !== "pdf" || !tripPdfKeyFromDocumentUrl(plan.documentUrl)) {
       throw new TourFeedError("找不到這個方案的 PDF，請重新整理後再試");
     }
@@ -528,7 +554,9 @@ export function replacePlanWithDrive(tripId: string, planId: string): Promise<Dr
       ...replaced,
     };
     const latest = (await readDrivePdfStateFresh()).state;
-    await saveDrivePdfState({ ...(latest ?? { syncedAt: "" }), plans: { ...(latest?.plans ?? {}), [key]: entry } });
+    const next = { ...(latest ?? { syncedAt: "" }), plans: { ...(latest?.plans ?? {}), [key]: entry } };
+    await saveDrivePdfState(next);
+    await removeStaleDrivePdfs(latest, next, content);
     return entry;
   });
 }

@@ -33,6 +33,15 @@ export function tripPdfTextKey(pdfKey: string) {
   return `trip-pdf-text/${pdfKey.slice("trip-pdfs/".length, -".pdf".length)}.json`;
 }
 
+/** 文字裡提到的所有行程 PDF。官網內容存的是網址編碼的 trip-pdfs%2F…，同步紀錄存 trip-pdfs/…，兩種都認。 */
+export function tripPdfKeysIn(text: string) {
+  const keys = new Set<string>();
+  for (const match of text.matchAll(/trip-pdfs(?:\/|%2F)(\d{13}-[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.pdf/gi)) {
+    keys.add(`trip-pdfs/${match[1]}.pdf`);
+  }
+  return keys;
+}
+
 export function tripPdfKeyFromDocumentUrl(value: string) {
   if (!value.startsWith("/api/trip-pdf?")) return null;
 

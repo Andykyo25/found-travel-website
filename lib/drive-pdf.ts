@@ -7,10 +7,13 @@
  *
  * 換上去的 PDF 和對應紀錄另外存（drive-pdf/），只在前台讀取時套用，不改業務存的行程內容。
  * 業務自己換了某個方案的 PDF，舊的套用就失效，下次同步再用新檔重新比對。
+ * 換上去的 PDF 被更新的版本取代、或方案不再同步之後，舊檔會刪掉（見 staleDrivePdfKeys）。
+ * 已下架的行程（lib/withdrawn-trips.ts）不同步。
  *
  * 這個檔只有純邏輯（沒有網路與 Bucket），方便測試。
  */
 import type { SiteContent, Trip, TripPlan } from "./site-content";
+import { isTripPdfKey } from "./storage-keys";
 import { feedAirlineAliases } from "./tour-feed-match";
 import { parseDayCount } from "./tour-feed-parse";
 import { destinationGroup, otherDestinationGroup, tripDestinationGroup } from "./destination-groups";
@@ -35,6 +38,26 @@ export type DrivePdfLinks = Record<string, string>;
 /** 方案 ID 只在同一個行程裡不重複，所以紀錄用「行程 ID:方案 ID」。兩種 ID 都不會有冒號。 */
 export function drivePlanKey(tripId: string, planId: string) {
   return `${tripId}:${planId}`;
+}
+
+/** 一次清理最多刪幾個：超過 20 個、又超過上次換上去檔案的一半，多半是讀取出錯，這次先不刪。 */
+const staleCleanupFloor = 20;
+
+/**
+ * 同步或後台換檔之後，已經沒人用的「從 Drive 換上去的 PDF」：上次紀錄有、這次紀錄沒有，
+ * 而且 keepKeys（官網內容提到的 PDF）也沒有。官網內容原本的 PDF 不在這裡判斷，一律不動。
+ */
+export function staleDrivePdfKeys(
+  previous: Pick<DrivePdfState, "plans"> | null | undefined,
+  next: Pick<DrivePdfState, "plans">,
+  keepKeys: ReadonlySet<string>,
+) {
+  const shown = (state: Pick<DrivePdfState, "plans"> | null | undefined) =>
+    new Set(Object.values(state?.plans ?? {}).map((plan) => plan.pdfKey).filter(isTripPdfKey));
+  const before = shown(previous);
+  const after = shown(next);
+  const keys = [...before].filter((key) => !after.has(key) && !keepKeys.has(key));
+  return { keys, tooMany: keys.length > Math.max(staleCleanupFloor, before.size / 2) };
 }
 
 export type DrivePlanProblem =

@@ -17,7 +17,9 @@ import {
   siteDocumentTime,
   suggestDriveFile,
   uploadedAtFromKey,
+  staleDrivePdfKeys,
 } from "../lib/drive-pdf.ts";
+import { readFile } from "node:fs/promises";
 
 // 仿照業務系統 /api/itineraries-tree 的回應；檔名與編號是虛構的。
 const tree = {
@@ -376,4 +378,40 @@ test("summarises each plan's state for the studio", () => {
   assert.equal(drivePlanStatus("busan", plan1, { syncedAt: "x", plans: { [key]: entry({ problem: "missing" }) } }, {}), "missing");
   assert.equal(drivePlanStatus("busan", plan1, { syncedAt: "x", plans: { [key]: entry({ baseUrl: "elsewhere" }) } }, {}), "changed-on-site");
   assert.equal(drivePlanStatus("busan", plan1, null, { [key]: "none" }), "off");
+});
+
+test("removes a Drive PDF only once nothing shows it any more", () => {
+  const pdf = (n) => `trip-pdfs/17${String(n).padStart(11, "0")}-123e4567-e89b-12d3-a456-426614174000.pdf`;
+  const entry = (pdfKey) => ({ baseUrl: "", driveId: "", driveName: "", drivePath: "", linkedBy: "auto", driveVersion: "", pdfKey });
+  const previous = { plans: { "t1:p1": entry(pdf(1)), "t1:p2": entry(pdf(2)), "t2:p1": entry(pdf(3)), "t3:p1": entry("") } };
+
+  // p1 換成新版、t2 不再同步（下架或關掉連動）、p2 沒變。
+  const next = { plans: { "t1:p1": entry(pdf(4)), "t1:p2": entry(pdf(2)), "t3:p1": entry("") } };
+  assert.deepEqual(staleDrivePdfKeys(previous, next, new Set()), { keys: [pdf(1), pdf(3)], tooMany: false });
+
+  // 官網內容自己也用到的檔不刪；第一次同步沒有上次紀錄，也沒有要刪的。
+  assert.deepEqual(staleDrivePdfKeys(previous, next, new Set([pdf(3)])).keys, [pdf(1)]);
+  assert.deepEqual(staleDrivePdfKeys(null, next, new Set()).keys, []);
+});
+
+test("skips the cleanup when an unusual number of Drive PDFs would go at once", () => {
+  const pdf = (n) => `trip-pdfs/17${String(n).padStart(11, "0")}-123e4567-e89b-12d3-a456-426614174000.pdf`;
+  const entry = (pdfKey) => ({ baseUrl: "", driveId: "", driveName: "", drivePath: "", linkedBy: "auto", driveVersion: "", pdfKey });
+  const many = (count) => ({ plans: Object.fromEntries(Array.from({ length: count }, (_, i) => [`t${i}:p`, entry(pdf(i))])) });
+
+  // 讀不到內容、整份紀錄變空：不刪。
+  assert.equal(staleDrivePdfKeys(many(100), { plans: {} }, new Set()).tooMany, true);
+  // 少量（20 個以內）或不到一半：照常刪。
+  assert.equal(staleDrivePdfKeys(many(20), { plans: {} }, new Set()).tooMany, false);
+  const half = { plans: Object.fromEntries(Object.entries(many(100).plans).slice(0, 50)) };
+  assert.equal(staleDrivePdfKeys(many(100), half, new Set()).tooMany, false);
+});
+
+test("Drive sync skips withdrawn trips and cleans up after saving its record", async () => {
+  const sync = await readFile(new URL("../lib/drive-pdf-sync.ts", import.meta.url), "utf8");
+  assert.match(sync, /function planJobs[\s\S]*?return listedTrips\(trips\)/);
+  assert.match(sync, /if \(trip && isWithdrawnTrip\(trip\)\) throw new TourFeedError/);
+  // 先存紀錄、再刪檔：紀錄永遠不會指向已刪掉的檔。
+  assert.match(sync, /await saveDrivePdfState\(state\);[\s\S]*?removed: await removeStaleDrivePdfs\(previous, state, content\)/);
+  assert.match(sync, /await saveDrivePdfState\(next\);\s*await removeStaleDrivePdfs\(latest, next, content\);/);
 });
