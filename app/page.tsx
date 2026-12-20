@@ -34,6 +34,7 @@ import { socialMetadata } from "@/lib/page-metadata";
 import { CommunityInvite } from "@/app/components/CommunityInvite";
 import { activePromotion } from "@/lib/promotions";
 import { PromoCard } from "./components/PromoCard";
+import { QuizTeaser } from "./components/QuizTeaser";
 import { PromoPopup } from "./components/PromoPopup";
 
 export const dynamic = "force-dynamic";
@@ -159,6 +160,7 @@ export default async function Home({
               </Link>
             </div>
             <small className="fh-note" data-rv>不用登入、不必先留電話，還沒想好也可以。</small>
+            <QuizTeaser />
           </div>
           <JourneyAtlas journeys={atlasJourneys} />
         </div>

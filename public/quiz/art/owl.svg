@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="貓頭鷹・極光守夜人">
+<style>
+@media (prefers-reduced-motion: no-preference){
+.aurora path{animation:glow 6s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.aurora path:nth-child(2){animation-delay:-2s}.aurora path:nth-child(3){animation-delay:-4s}
+.stars circle{animation:tw 3s ease-in-out infinite}
+.stars circle:nth-child(3n){animation-delay:-1s}.stars circle:nth-child(3n+1){animation-delay:-2s}
+}
+@keyframes glow{0%,100%{opacity:.55;transform:translateX(-6px) skewX(-4deg)}50%{opacity:1;transform:translateX(6px) skewX(4deg)}}
+@keyframes tw{0%,100%{opacity:.35}50%{opacity:1}}
+</style>
+<defs>
+<clipPath id="arch"><path d="M40 400V200a160 160 0 0 1 320 0v200z"/></clipPath>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f1838"/><stop offset=".55" stop-color="#1f2d60"/><stop offset="1" stop-color="#3a4f8c"/></linearGradient>
+<linearGradient id="a1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7cf5c8" stop-opacity="0"/><stop offset=".55" stop-color="#7cf5c8" stop-opacity=".85"/><stop offset="1" stop-color="#3fd6a0" stop-opacity="0"/></linearGradient>
+<linearGradient id="a2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b892ff" stop-opacity="0"/><stop offset=".6" stop-color="#b892ff" stop-opacity=".6"/><stop offset="1" stop-color="#7cf5c8" stop-opacity="0"/></linearGradient>
+<filter id="blur" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="5"/></filter>
+<radialGradient id="igloo" cx=".5" cy=".6" r=".6"><stop offset="0" stop-color="#ffe7a6"/><stop offset="1" stop-color="#ffbf5a"/></radialGradient>
+</defs>
+<g clip-path="url(#arch)">
+  <rect width="400" height="400" fill="url(#sky)"/>
+  <g class="stars" fill="#fff"><circle cx="90" cy="96" r="2"/><circle cx="150" cy="62" r="1.6"/><circle cx="250" cy="70" r="2"/><circle cx="320" cy="120" r="1.6"/><circle cx="196" cy="48" r="1.4"/><circle cx="70" cy="160" r="1.4"/><circle cx="340" cy="180" r="1.8"/><circle cx="280" cy="40" r="1.2"/><circle cx="120" cy="130" r="1.2"/></g>
+  <g class="aurora" filter="url(#blur)">
+    <path d="M30 170q60-90 140-60t130-40 90 20v70q-60-30-100 10t-130 20-130 40z" fill="url(#a1)"/>
+    <path d="M60 210q70-70 150-40t150-30v50q-70 0-110 30t-120 10-70 20z" fill="url(#a2)"/>
+    <path d="M120 140q40-60 110-50t110-20v40q-60 10-100 30t-120 0z" fill="url(#a1)" opacity=".7"/>
+  </g>
+  <!-- 雪地與松林 -->
+  <path d="M40 290q60-26 120-14t200-10v134H40z" fill="#cfdcf0"/>
+  <g fill="#172347">
+    <path d="M64 290l18-46 18 46zM70 262l12-30 12 30z"/><path d="M96 292l14-34 14 34z"/>
+    <path d="M306 286l18-52 18 52zM312 256l12-32 12 32z"/><path d="M286 290l12-30 12 30z"/>
+  </g>
+  <!-- 玻璃屋 -->
+  <circle cx="122" cy="300" r="40" fill="#ffd98a" opacity=".22" filter="url(#blur)"/>
+  <path d="M90 310a32 30 0 0 1 64 0z" fill="url(#igloo)"/>
+  <path d="M122 280v30M100 292q22 6 44 0M96 302q26 6 52 0M108 284l-6 26M136 284l6 26" stroke="#fff" stroke-width="1.6" opacity=".7" fill="none"/>
+  <path d="M40 322q90-20 180-6t140-4v88H40z" fill="#e8eff9"/>
+</g>
+<!-- 腳架與相機 -->
+<g>
+  <path d="M312 300l-26 92M312 300l26 92M312 300v96" stroke="#2a3150" stroke-width="5" stroke-linecap="round"/>
+  <g transform="rotate(-24 312 286)">
+    <rect x="288" y="270" width="50" height="32" rx="6" fill="#2a3150"/>
+    <rect x="298" y="264" width="16" height="8" rx="2" fill="#2a3150"/>
+    <circle cx="324" cy="286" r="11" fill="#4f5d8c" stroke="#9aa6d1" stroke-width="2"/><circle cx="324" cy="286" r="4" fill="#c7d0f0"/>
+    <path d="M290 268h46" stroke="#fff" stroke-width="5" stroke-linecap="round"/>
+  </g>
+</g>
+<!-- 貓頭鷹 -->
+<g>
+  <path d="M200 178c-58 0-86 54-86 116 0 58 38 96 86 96s86-38 86-96c0-62-28-116-86-116z" fill="#8a6646"/>
+  <path d="M120 260q-14 50 14 100q20-30 12-100z" fill="#6d4f36"/><path d="M280 260q14 50-14 100q-20-30-12-100z" fill="#6d4f36"/>
+  <ellipse cx="200" cy="316" rx="54" ry="66" fill="#ecdcbf"/>
+  <g fill="none" stroke="#b8956a" stroke-width="3" stroke-linecap="round"><path d="M178 300l6 6 6-6M210 300l6 6 6-6M194 322l6 6 6-6M174 340l6 6 6-6M214 340l6 6 6-6M194 358l6 6 6-6"/></g>
+  <path d="M148 196l6-44 30 36z" fill="#8a6646"/><path d="M252 196l-6-44-30 36z" fill="#8a6646"/>
+  <circle cx="174" cy="226" r="34" fill="#f3e6cd"/><circle cx="226" cy="226" r="34" fill="#f3e6cd"/>
+  <path d="M146 204q28-18 50 6M254 204q-28-18-50 6" stroke="#6d4f36" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <circle cx="174" cy="226" r="19" fill="#ffc93c"/><circle cx="226" cy="226" r="19" fill="#ffc93c"/>
+  <circle cx="176" cy="220" r="10" fill="#1d1a16"/><circle cx="228" cy="220" r="10" fill="#1d1a16"/>
+  <circle cx="179" cy="216" r="3.6" fill="#fff"/><circle cx="231" cy="216" r="3.6" fill="#fff"/>
+  <path d="M192 248h16l-8 14z" fill="#e3973a"/>
+  <ellipse cx="160" cy="254" rx="10" ry="6" fill="#ff8fab" opacity=".5"/><ellipse cx="240" cy="254" rx="10" ry="6" fill="#ff8fab" opacity=".5"/>
+  <!-- 圍巾 -->
+  <path d="M146 266q54 26 108 0l4 20q-58 26-116 0z" fill="#d64a3a"/>
+  <path d="M160 276l-14 62h28l6-56z" fill="#d64a3a"/>
+  <path d="M152 300h24M149 314h24M147 328h24" stroke="#f6e8e2" stroke-width="4"/>
+  <path d="M170 280q30 10 60 0" stroke="#b8362b" stroke-width="3" fill="none"/>
+  <g fill="#e3973a"><path d="M176 386q4-10 8 0l4-8 4 8 4-8z" transform="translate(-12 0)"/><path d="M212 386q4-10 8 0l4-8 4 8 4-8z" transform="translate(0 0)"/></g>
+</g>
+</svg>

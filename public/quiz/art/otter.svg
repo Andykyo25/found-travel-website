@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="海獺・海島漂浮專員">
+<style>
+@media (prefers-reduced-motion: no-preference){
+.float{animation:bob 3.4s ease-in-out infinite}
+.palm{animation:sway 5s ease-in-out infinite;transform-origin:370px 64px}
+.sparkle path{animation:tw 2.4s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.sparkle path:nth-child(2){animation-delay:-.8s}.sparkle path:nth-child(3){animation-delay:-1.6s}
+}
+@keyframes bob{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-6px) rotate(1.5deg)}}
+@keyframes sway{0%,100%{transform:rotate(0)}50%{transform:rotate(-4deg)}}
+@keyframes tw{0%,100%{opacity:.2;transform:scale(.6)}50%{opacity:1;transform:scale(1)}}
+</style>
+<defs>
+<clipPath id="arch"><path d="M40 400V200a160 160 0 0 1 320 0v200z"/></clipPath>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#a9e2ef"/><stop offset=".8" stop-color="#e6f8f4"/><stop offset="1" stop-color="#fff6e0"/></linearGradient>
+<linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fcbd3"/><stop offset="1" stop-color="#2ea7b6"/></linearGradient>
+<radialGradient id="sun" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff2b0"/><stop offset=".6" stop-color="#ffe08a"/><stop offset="1" stop-color="#ffe08a" stop-opacity="0"/></radialGradient>
+</defs>
+<g clip-path="url(#arch)">
+  <rect width="400" height="400" fill="url(#sky)"/>
+  <circle cx="118" cy="128" r="56" fill="url(#sun)"/>
+  <g fill="#fff"><path d="M220 112a16 16 0 0 1 30-6 12 12 0 0 1 18 10h-56a10 10 0 0 1 8-4z"/><path d="M62 186a12 12 0 0 1 22-4 9 9 0 0 1 14 8H56a8 8 0 0 1 6-4z"/></g>
+  <path d="M40 232h320v168H40z" fill="url(#sea)"/>
+  <path d="M40 232h320v6H40z" fill="#8fe0e2"/>
+  <g stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".6" fill="none"><path d="M70 256h24M260 250h30M300 270h18M84 290h20"/></g>
+  <g class="sparkle" fill="#fff"><path d="M300 296l3-8 3 8 8 3-8 3-3 8-3-8-8-3z"/><path d="M82 318l2-6 2 6 6 2-6 2-2 6-2-6-6-2z"/><path d="M330 220l2-5 2 5 5 2-5 2-2 5-2-5-5-2z"/></g>
+</g>
+  <!-- 椰子樹葉 -->
+  <g class="palm">
+    <path d="M372 64q-6 40 4 110" stroke="#b98a5a" stroke-width="9" fill="none" stroke-linecap="round"/>
+    <path d="M370 64q-44 8-84 56 34-14 58-8z" fill="#3f9e6e"/>
+    <path d="M370 64q-72-12-120 22 36-2 62 8z" fill="#59b884"/>
+    <path d="M370 64q-34 32-40 88 20-30 36-42z" fill="#4aa978"/>
+    <path d="M296 108l10-8M312 94l8-8M272 82l12-2M290 78l10-4" stroke="#2f7f55" stroke-width="2"/>
+  </g>
+<!-- 海獺 -->
+<g class="float">
+  <ellipse cx="200" cy="318" rx="108" ry="34" fill="#ff7fae"/>
+  <ellipse cx="200" cy="312" rx="62" ry="16" fill="#e4689a"/>
+  <ellipse cx="200" cy="286" rx="66" ry="58" fill="#8a5a3b"/>
+  <ellipse cx="200" cy="296" rx="44" ry="44" fill="#e7d3b6"/>
+  <circle cx="148" cy="164" r="13" fill="#6e4528"/><circle cx="252" cy="164" r="13" fill="#6e4528"/>
+  <circle cx="200" cy="206" r="64" fill="#8a5a3b"/>
+  <ellipse cx="200" cy="222" rx="50" ry="44" fill="#efdfc6"/>
+  <!-- 太陽眼鏡 -->
+  <g transform="rotate(-6 200 160)">
+    <rect x="152" y="148" width="40" height="26" rx="12" fill="#26313d"/><rect x="208" y="148" width="40" height="26" rx="12" fill="#26313d"/>
+    <path d="M192 158q8-6 16 0" stroke="#26313d" stroke-width="4" fill="none"/>
+    <path d="M160 156l10 12M216 156l10 12" stroke="#7fa6c9" stroke-width="3" stroke-linecap="round"/>
+  </g>
+  <path d="M166 210q11-10 22 0M212 210q11-10 22 0" stroke="#2b1d14" stroke-width="4.2" fill="none" stroke-linecap="round"/>
+  <path d="M188 226h24q2 0 1 3l-8 8q-5 4-10 0l-8-8q-1-3 1-3z" fill="#2b1d14"/>
+  <path d="M200 240v4M190 248q5 6 10 0q5 6 10 0" stroke="#2b1d14" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <g stroke="#a58d74" stroke-width="2" stroke-linecap="round"><path d="M160 236l-24-4M160 244l-24 4M240 236l24-4M240 244l24 4"/></g>
+  <ellipse cx="166" cy="232" rx="11" ry="6" fill="#ff8fab" opacity=".55"/><ellipse cx="234" cy="232" rx="11" ry="6" fill="#ff8fab" opacity=".55"/>
+  <!-- 椰子飲料 -->
+  <path d="M232 262l20-50" stroke="#ff7fae" stroke-width="4" stroke-linecap="round"/>
+  <path d="M252 212l6-3" stroke="#ff7fae" stroke-width="4" stroke-linecap="round"/>
+  <path d="M214 246l26-30M214 246l-4-3" stroke="#c4613d" stroke-width="2"/>
+  <path d="M222 224q18-10 30 4z" fill="#f6c453"/>
+  <circle cx="200" cy="290" r="28" fill="#7cbf5a"/>
+  <ellipse cx="200" cy="270" rx="22" ry="8" fill="#f3f0d8"/>
+  <path d="M186 296q6 10 14 12" stroke="#a6d98a" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <ellipse cx="170" cy="292" rx="12" ry="14" fill="#7b5032"/><ellipse cx="230" cy="292" rx="12" ry="14" fill="#7b5032"/>
+  <!-- 泳圈前半 -->
+  <path d="M92 318a108 34 0 0 0 216 0 62 16 0 0 1-124 0z" fill="#ff7fae"/>
+  <path d="M92 318a108 34 0 0 0 216 0h-46a62 16 0 0 1-124 0z" fill="#ff7fae"/>
+  <path d="M110 334l18-10M168 350l4-18M232 350l-4-18M290 334l-18-10" stroke="#fff" stroke-width="10" stroke-linecap="round"/>
+</g>
+<g clip-path="url(#arch)">
+  <path d="M30 332q20-8 40 0t40 0 40 0 40 0 40 0 40 0 40 0 40 0 40 0V400H30z" fill="#38b2bf" opacity=".9"/>
+  <path d="M60 352q16-5 32 0M300 360q16-5 32 0M180 376q20-5 40 0" stroke="#fff" stroke-width="3" stroke-linecap="round" fill="none" opacity=".6"/>
+</g>
+</svg>

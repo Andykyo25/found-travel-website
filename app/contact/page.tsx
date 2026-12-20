@@ -19,6 +19,7 @@ import { SiteHeader } from "@/app/components/SiteHeader";
 import { SiteFooter } from "@/app/components/SiteFooter";
 import { SplitText } from "@/app/components/SplitText";
 import { findTheme, themePath } from "@/lib/themes";
+import { findPersona, personaName, personaPath } from "@/lib/travel-quiz";
 
 export const dynamic = "force-dynamic";
 
@@ -68,6 +69,8 @@ export default async function ContactPage({
   // 從服務主題頁（企業旅遊、高爾夫、私人訂製）點「填寫需求」過來的（/contact?theme=golf）：預填該主題要問的欄位。
   const requestedTheme = findTheme(typeof params.theme === "string" ? params.theme : undefined);
   const theme = !trip && requestedTheme?.kind === "service" ? requestedTheme : undefined;
+  // 從旅伴測驗結果頁點「請 Yui 推薦」過來的（/contact?quiz=capybara）：預填測出來的人格與靈魂目的地。
+  const quizPersona = !trip && !theme ? findPersona(typeof params.quiz === "string" ? params.quiz : undefined) : undefined;
   const origin = await getSiteOrigin();
   // 從行程頁點「諮詢這趟旅行」或「詢問此團期」過來的：這頁所有 LINE 按鈕一樣預填行程（和已選的團期、方案）。
   const linePrefill = trip
@@ -83,7 +86,9 @@ export default async function ContactPage({
       )
     : theme
       ? linePrefillAttributes(await lineAccountId(content.lineUrl), tripLineMessage({ title: theme.title, url: `${origin}${themePath(theme)}` }))
-      : {};
+      : quizPersona
+        ? linePrefillAttributes(await lineAccountId(content.lineUrl), tripLineMessage({ title: `${personaName(quizPersona)}的推薦行程`, url: `${origin}${personaPath(quizPersona)}` }))
+        : {};
   const initialMessage = trip
     ? [
         waitlist ? `想排候補：${trip.title}` : `想諮詢：${trip.title}`,
@@ -97,7 +102,9 @@ export default async function ContactPage({
       ]
         .filter(Boolean)
         .join("\n")
-    : (theme?.inquiry ?? "");
+    : quizPersona
+      ? [`想諮詢：我測出來是「${personaName(quizPersona)}」，想找適合我的行程`, `有興趣的地方：${quizPersona.soul.name}（或其他推薦）`, "想出發的月份：", "同行人數：", "其他需求："].join("\n")
+      : (theme?.inquiry ?? "");
 
   return (
     <>
@@ -120,7 +127,7 @@ export default async function ContactPage({
           key={initialMessage}
           lineUrl={content.lineUrl}
           initialMessage={initialMessage}
-          source={trip ? tripPath(trip) : theme ? themePath(theme) : undefined}
+          source={trip ? tripPath(trip) : theme ? themePath(theme) : quizPersona ? personaPath(quizPersona) : undefined}
         />
       </section>
 

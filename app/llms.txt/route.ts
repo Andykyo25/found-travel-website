@@ -67,6 +67,7 @@ export async function GET() {
       .map((theme) => `[${line(theme.title)}](${origin}${themePath(theme)})`)
       .join("、")}`,
     `- [AI 幫我找旅行](${origin}/find-trip)：依目的地、同行對象、旅行風格、出發月份與預算，由 AI 從行程中推薦`,
+    `- [旅伴人格測驗](${origin}/quiz)：10 題測出 8 種旅伴人格與靈魂目的地，並推薦適合的行程`,
     `- [VIP 集點](${origin}/vip)：參加指定行程累積點數，升等會員卡後享團費優惠`,
     `- [關於 Yui](${origin}/about)：旅遊顧問 Yui（${consultant.name}）的介紹、專屬服務與旅客回饋`,
     `- [聯絡與報名](${origin}/contact)：詢問表單`,

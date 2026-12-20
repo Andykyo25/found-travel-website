@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="貓・巷弄散步詩人">
+<style>
+@media (prefers-reduced-motion: no-preference){
+.steam path{animation:rise 3.6s ease-in-out infinite;transform-box:fill-box;transform-origin:center bottom}
+.steam path:nth-child(2){animation-delay:-1.8s}
+.tail{animation:flick 3s ease-in-out infinite;transform-origin:238px 378px}
+.petal{animation:drift 7s linear infinite}.petal:nth-of-type(2){animation-delay:-3.5s}
+.blink{animation:blink 5s infinite;transform-box:fill-box;transform-origin:center}
+}
+@keyframes rise{0%{opacity:0;transform:translateY(6px)}40%{opacity:.8}100%{opacity:0;transform:translateY(-14px)}}
+@keyframes flick{0%,100%{transform:rotate(0)}50%{transform:rotate(6deg)}}
+@keyframes drift{0%{transform:translate(0,0) rotate(0);opacity:0}10%{opacity:1}100%{transform:translate(-80px,200px) rotate(260deg);opacity:0}}
+@keyframes blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+</style>
+<defs>
+<clipPath id="arch"><path d="M40 400V200a160 160 0 0 1 320 0v200z"/></clipPath>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#bcdcec"/><stop offset="1" stop-color="#f4efe4"/></linearGradient>
+</defs>
+<g clip-path="url(#arch)">
+  <rect width="400" height="400" fill="url(#sky)"/>
+  <!-- 遠方的海與鐘樓 -->
+  <path d="M40 226h320v40H40z" fill="#5c9cc6"/>
+  <path d="M40 226h320v4H40z" fill="#8cc0dd"/>
+  <g fill="#e9d9bf"><rect x="186" y="150" width="28" height="80"/><path d="M182 150l18-26 18 26z" fill="#c9673f"/></g>
+  <rect x="194" y="166" width="12" height="16" rx="6" fill="#8a7357"/>
+  <g fill="#e4d1b1"><path d="M150 226v-40h34v40zM218 226v-30h32v30z"/></g>
+  <path d="M146 188l20-14 22 14zM214 198l20-12 20 12z" fill="#d0643f"/>
+  <!-- 左側建築 -->
+  <path d="M40 70h96v330H40z" fill="#efe2cc"/>
+  <path d="M30 70l58-34 58 34z" fill="#d0643f"/><path d="M30 70h116v8H30z" fill="#b5532f"/>
+  <rect x="62" y="106" width="40" height="52" rx="20" fill="#7d6a55"/><rect x="54" y="106" width="10" height="52" fill="#5d8c6a"/><rect x="100" y="106" width="10" height="52" fill="#5d8c6a"/>
+  <rect x="62" y="196" width="40" height="52" rx="4" fill="#7d6a55"/><rect x="54" y="196" width="10" height="52" fill="#5d8c6a"/><rect x="100" y="196" width="10" height="52" fill="#5d8c6a"/>
+  <rect x="58" y="246" width="48" height="8" fill="#d8c6a6"/>
+  <g fill="#e8317c"><circle cx="66" cy="244" r="6"/><circle cx="78" cy="240" r="5"/><circle cx="92" cy="244" r="6"/></g><g fill="#5f9e47"><circle cx="72" cy="248" r="4"/><circle cx="86" cy="248" r="4"/></g>
+  <!-- 右側建築與九重葛 -->
+  <path d="M264 96h96v304h-96z" fill="#e8d6b8"/>
+  <path d="M254 96l58-30 58 30z" fill="#c9673f"/><path d="M254 96h116v8H254z" fill="#a84f2e"/>
+  <rect x="290" y="138" width="40" height="56" rx="20" fill="#7d6a55"/><path d="M286 194h48v6h-48z" fill="#cdb898"/>
+  <g fill="#f07aa8"><circle cx="276" cy="110" r="9"/><circle cx="290" cy="118" r="8"/><circle cx="268" cy="126" r="8"/><circle cx="282" cy="132" r="7"/><circle cx="270" cy="144" r="6"/></g>
+  <g fill="#e8317c"><circle cx="284" cy="108" r="5"/><circle cx="274" cy="120" r="5"/><circle cx="292" cy="128" r="4"/></g>
+  <g fill="#6aa84f"><circle cx="262" cy="114" r="4"/><circle cx="298" cy="110" r="4"/></g>
+  <path class="petal" d="M300 150q6-4 8 2-6 4-8-2z" fill="#f07aa8"/><path class="petal" d="M276 160q6-4 8 2-6 4-8-2z" fill="#e8317c"/>
+  <!-- 曬衣繩 -->
+  <path d="M136 120q64 24 128 0" fill="none" stroke="#8a7357" stroke-width="1.6"/>
+  <path d="M166 128h18v20h-18z" fill="#f6c453"/><path d="M200 132l10 0 4 16h-18z" fill="#fff"/><path d="M228 128h16v18h-16z" fill="#7fb6d9"/>
+  <!-- 石階 -->
+  <path d="M40 330h320v70H40z" fill="#e2d0b2"/>
+  <path d="M40 330h320v8H40z" fill="#f1e4cc"/>
+  <path d="M40 364h320" stroke="#cdb898" stroke-width="2"/><path d="M110 338v26M200 364v36M290 338v26" stroke="#cdb898" stroke-width="2"/>
+  <path d="M136 290h128v40H136z" fill="#ebdcc2"/><path d="M136 290h128v6H136z" fill="#f6ecda"/>
+</g>
+<!-- 咖啡 -->
+<g>
+  <ellipse cx="100" cy="330" rx="24" ry="6" fill="#fff"/>
+  <path d="M84 312h32l-4 16H88z" fill="#fff"/><ellipse cx="100" cy="312" rx="16" ry="4" fill="#6b4226"/>
+  <path d="M116 316q10 0 6 8-3 4-8 2" stroke="#fff" stroke-width="3.5" fill="none"/>
+  <g class="steam" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" opacity=".9"><path d="M94 302q-5-7 0-14t0-14"/><path d="M106 302q-5-7 0-14t0-14"/></g>
+</g>
+<!-- 貓 -->
+<g>
+  <g class="tail"><path d="M240 376q50 4 46-44q-2-22 16-30" fill="none" stroke="#e9954f" stroke-width="22" stroke-linecap="round"/>
+  <path d="M240 376q50 4 46-44q-2-22 16-30" fill="none" stroke="#c8743a" stroke-width="22" stroke-dasharray="10 16"/></g>
+  <path d="M200 236c-52 0-74 62-74 108 0 26 16 44 42 44h64c26 0 42-18 42-44 0-46-22-108-74-108z" fill="#e9954f"/>
+  <path d="M200 262c-18 0-24 30-24 58 0 26 10 40 24 40s24-14 24-40c0-28-6-58-24-58z" fill="#fff3e4"/>
+  <g stroke="#c8743a" stroke-width="7" stroke-linecap="round" fill="none"><path d="M138 312q14 4 22 16M136 340q14 2 20 12M262 312q-14 4-22 16M264 340q-14 2-20 12"/></g>
+  <ellipse cx="178" cy="384" rx="18" ry="10" fill="#fff3e4"/><ellipse cx="222" cy="384" rx="18" ry="10" fill="#fff3e4"/>
+  <path d="M150 182l-6-60 46 40z" fill="#e9954f"/><path d="M154 168l-3-30 22 20z" fill="#f5a9b8"/>
+  <path d="M250 182l6-60-46 40z" fill="#e9954f"/><path d="M246 168l3-30-22 20z" fill="#f5a9b8"/>
+  <ellipse cx="200" cy="214" rx="68" ry="58" fill="#e9954f"/>
+  <path d="M190 160v18M200 158v22M210 160v18" stroke="#c8743a" stroke-width="5" stroke-linecap="round"/>
+  <path d="M134 214h16M132 228h16M266 214h-16M268 228h-16" stroke="#c8743a" stroke-width="5" stroke-linecap="round"/>
+  <ellipse cx="200" cy="240" rx="26" ry="17" fill="#fff3e4"/>
+  <g class="blink">
+    <ellipse cx="174" cy="212" rx="10" ry="11" fill="#9cc96f"/><ellipse cx="176" cy="212" rx="3.6" ry="8.5" fill="#1d1a16"/><circle cx="178" cy="207" r="2.4" fill="#fff"/>
+    <ellipse cx="226" cy="212" rx="10" ry="11" fill="#9cc96f"/><ellipse cx="228" cy="212" rx="3.6" ry="8.5" fill="#1d1a16"/><circle cx="230" cy="207" r="2.4" fill="#fff"/>
+  </g>
+  <path d="M194 230h12l-6 7z" fill="#e86f86"/>
+  <path d="M200 237v4M192 245q4 5 8 0q4 5 8 0" stroke="#7a3f22" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+  <g stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".95"><path d="M176 240l-28-4M176 248l-28 6M224 240l28-4M224 248l28 6"/></g>
+  <ellipse cx="160" cy="236" rx="11" ry="6" fill="#ff8fab" opacity=".55"/><ellipse cx="240" cy="236" rx="11" ry="6" fill="#ff8fab" opacity=".55"/>
+  <!-- 貝雷帽 -->
+  <g transform="rotate(-14 196 160)">
+    <ellipse cx="196" cy="160" rx="52" ry="18" fill="#223730"/>
+    <ellipse cx="196" cy="168" rx="46" ry="8" fill="#1a2b25"/>
+    <path d="M196 142v-8" stroke="#223730" stroke-width="6" stroke-linecap="round"/>
+  </g>
+</g>
+</svg>

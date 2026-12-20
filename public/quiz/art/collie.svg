@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="邊境牧羊犬・人肉導航總召">
+<style>
+@media (prefers-reduced-motion: no-preference){
+.flag{animation:flap 1.6s ease-in-out infinite;transform-origin:306px 150px}
+.plane{animation:fly 6s linear infinite}
+.tail{animation:wag .7s ease-in-out infinite;transform-origin:270px 372px}
+}
+@keyframes flap{0%,100%{transform:skewY(0) scaleX(1)}50%{transform:skewY(-6deg) scaleX(.92)}}
+@keyframes fly{0%{transform:translate(-30px,6px);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translate(30px,-6px);opacity:0}}
+@keyframes wag{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(10deg)}}
+</style>
+<defs>
+<clipPath id="arch"><path d="M40 400V200a160 160 0 0 1 320 0v200z"/></clipPath>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b9dcea"/><stop offset=".7" stop-color="#e4f2f4"/><stop offset="1" stop-color="#f3f9f6"/></linearGradient>
+</defs>
+<g clip-path="url(#arch)">
+  <rect width="400" height="400" fill="url(#sky)"/>
+  <g fill="#fff" opacity=".85"><path d="M78 132a16 16 0 0 1 30-6 12 12 0 0 1 18 10H70a10 10 0 0 1 8-4z"/><path d="M276 92a14 14 0 0 1 26-5 10 10 0 0 1 16 9h-48a9 9 0 0 1 6-4z"/></g>
+  <!-- 遠方城鎮 -->
+  <g fill="#93bccb">
+    <path d="M40 262h320v40H40z"/>
+    <path d="M58 262v-26h18v26zM80 262v-40l10-16 10 16v40zM104 262v-22h22v22zM132 262v-30h16v30z"/>
+    <path d="M250 262v-24h18v24zM272 262v-34a12 12 0 0 1 24 0v34zM284 190v4M300 262v-20h20v20zM324 262v-44l8-20 8 20v44z"/>
+    <circle cx="284" cy="198" r="4"/>
+  </g>
+  <g fill="#b2d1dc"><rect x="62" y="242" width="4" height="6"/><rect x="86" y="230" width="4" height="6"/><rect x="110" y="246" width="4" height="6"/><rect x="278" y="236" width="4" height="6"/><rect x="306" y="248" width="4" height="6"/><rect x="328" y="230" width="4" height="6"/></g>
+  <!-- 山丘 -->
+  <path d="M40 300q80-46 170-22t150-6v128H40z" fill="#a6cfb2"/>
+  <path d="M40 336q90-40 180-14t140-10v88H40z" fill="#86bd98"/>
+  <!-- 路線 -->
+  <path d="M74 178q60-86 128-52t118 6" fill="none" stroke="#e8317c" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>
+  <g>
+    <path d="M74 178c-9 0-14-6-14-13a14 14 0 0 1 28 0c0 7-5 13-14 13z" transform="translate(0 -8)" fill="#e8317c"/><circle cx="74" cy="157" r="4.5" fill="#fff"/>
+    <path d="M202 126c-9 0-14-6-14-13a14 14 0 0 1 28 0c0 7-5 13-14 13z" transform="translate(0 -8)" fill="#e8317c"/><circle cx="202" cy="105" r="4.5" fill="#fff"/>
+    <path d="M320 132c-9 0-14-6-14-13a14 14 0 0 1 28 0c0 7-5 13-14 13z" transform="translate(0 -8)" fill="#e8317c"/><circle cx="320" cy="111" r="4.5" fill="#fff"/>
+  </g>
+  <g class="plane"><path d="M256 82l26-8-8 22-4-9z" fill="#fff" stroke="#2f7a96" stroke-width="1.6" stroke-linejoin="round"/></g>
+</g>
+<!-- 邊境牧羊犬 -->
+<g>
+  <g class="tail"><path d="M262 372q58 4 70-50" fill="none" stroke="#262a33" stroke-width="24" stroke-linecap="round"/><path d="M328 336q4-8 5-16" fill="none" stroke="#fbfaf7" stroke-width="17" stroke-linecap="round"/></g>
+  <ellipse cx="200" cy="334" rx="86" ry="78" fill="#262a33"/>
+  <path d="M200 252c-48 0-64 42-60 84 4 40 30 64 60 64s56-24 60-64c4-42-12-84-60-84z" fill="#fbfaf7"/>
+  <g fill="#fbfaf7"><circle cx="146" cy="300" r="12"/><circle cx="254" cy="300" r="12"/><circle cx="150" cy="330" r="10"/><circle cx="250" cy="330" r="10"/></g>
+  <rect x="164" y="330" width="30" height="68" rx="15" fill="#fbfaf7"/>
+  <rect x="206" y="330" width="30" height="68" rx="15" fill="#fbfaf7"/>
+  <path d="M172 392h14M214 392h14" stroke="#d9d4cb" stroke-width="2"/>
+  <!-- 識別證 -->
+  <path d="M176 262l24 44 24-44" fill="none" stroke="#e8317c" stroke-width="4" stroke-linejoin="round"/>
+  <rect x="184" y="302" width="32" height="38" rx="5" fill="#ffd75e"/>
+  <rect x="190" y="310" width="20" height="10" rx="2" fill="#fff"/>
+  <path d="M190 327h20M190 333h14" stroke="#c9a537" stroke-width="2.4" stroke-linecap="round"/>
+  <!-- 舉旗的手 -->
+  <path d="M248 300q22-6 30-24" fill="none" stroke="#262a33" stroke-width="26" stroke-linecap="round"/>
+  <path d="M306 150l-30 150" stroke="#7a6540" stroke-width="5" stroke-linecap="round"/>
+  <g class="flag"><path d="M306 150l54 14-56 22z" fill="#e8317c"/><circle cx="324" cy="168" r="6" fill="#fff"/></g>
+  <circle cx="280" cy="276" r="15" fill="#fbfaf7"/>
+  <!-- 頭 -->
+  
+  <circle cx="200" cy="206" r="72" fill="#262a33"/>
+  <path d="M146 150q-26 4-30 40-2 26 12 40 14-4 18-30l10-38z" fill="#262a33"/><path d="M134 178q-6 22 0 40" stroke="#41464f" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <path d="M254 150q26 4 30 40 2 26-12 40-14-4-18-30l-10-38z" fill="#262a33"/><path d="M266 178q6 22 0 40" stroke="#41464f" stroke-width="5" stroke-linecap="round" fill="none"/>
+  <path d="M200 146c-6 18-14 40-14 62h28c0-22-8-44-14-62z" fill="#fbfaf7"/>
+  <ellipse cx="200" cy="244" rx="46" ry="34" fill="#fbfaf7"/>
+  <circle cx="172" cy="204" r="10" fill="#fff"/><circle cx="173" cy="203" r="7" fill="#4a2c18"/><circle cx="175.5" cy="200" r="2.6" fill="#fff"/>
+  <circle cx="228" cy="204" r="10" fill="#fff"/><circle cx="229" cy="203" r="7" fill="#4a2c18"/><circle cx="231.5" cy="200" r="2.6" fill="#fff"/>
+  <ellipse cx="162" cy="246" rx="12" ry="7" fill="#ff8fab" opacity=".55"/><ellipse cx="238" cy="246" rx="12" ry="7" fill="#ff8fab" opacity=".55"/>
+  <path d="M188 226h24q2 0 0 3l-9 9q-3 3-6 0l-9-9q-2-3 0-3z" fill="#1c1c22"/>
+  <path d="M200 240v6M184 248q16 14 32 0" stroke="#1c1c22" stroke-width="2.8" fill="none" stroke-linecap="round"/>
+  <path d="M192 253q8 16 16 0" fill="#f07a9a"/>
+</g>
+</svg>

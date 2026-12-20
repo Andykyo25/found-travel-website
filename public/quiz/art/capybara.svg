@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="水豚・溫泉鑑賞家">
+<style>
+@media (prefers-reduced-motion: no-preference){
+.steam path{animation:rise 4s ease-in-out infinite;transform-box:fill-box;transform-origin:center bottom}
+.steam path:nth-child(2){animation-delay:-1.4s}.steam path:nth-child(3){animation-delay:-2.7s}
+.snow circle{animation:fall 7s linear infinite}
+.snow circle:nth-child(2n){animation-duration:9s;animation-delay:-3s}.snow circle:nth-child(3n){animation-delay:-5s}
+.yuzu{animation:bob 3s ease-in-out infinite}.yuzu:nth-of-type(2){animation-delay:-1s}
+.zz{animation:zz 3.6s ease-in-out infinite}
+}
+@keyframes rise{0%{opacity:0;transform:translateY(10px) scaleX(.9)}35%{opacity:.7}100%{opacity:0;transform:translateY(-22px) scaleX(1.1)}}
+@keyframes fall{0%{transform:translateY(-20px)}100%{transform:translateY(160px)}}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes zz{0%,100%{opacity:.25;transform:translateY(4px)}50%{opacity:.9;transform:translateY(-4px)}}
+</style>
+<defs>
+<clipPath id="arch"><path d="M40 400V200a160 160 0 0 1 320 0v200z"/></clipPath>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b8c8e2"/><stop offset=".65" stop-color="#e3e8f2"/><stop offset="1" stop-color="#f1f2f6"/></linearGradient>
+<linearGradient id="water" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#9fdacd"/><stop offset="1" stop-color="#6cbcae"/></linearGradient>
+</defs>
+<g clip-path="url(#arch)">
+  <rect width="400" height="400" fill="url(#sky)"/>
+  <!-- 旅館屋簷 -->
+  <path d="M40 104h150l-22 26H40z" fill="#4b5874"/><path d="M40 98h156l-6 8H40z" fill="#fff"/>
+  <rect x="58" y="130" width="10" height="120" fill="#6b5a48"/>
+  <rect x="92" y="138" width="44" height="58" rx="3" fill="#ffe2a6"/><path d="M114 138v58M92 167h44" stroke="#6b5a48" stroke-width="3"/>
+  <!-- 竹籬 -->
+  <g fill="#c7b17f"><rect x="250" y="150" width="14" height="140" rx="7"/><rect x="268" y="140" width="14" height="150" rx="7"/><rect x="286" y="150" width="14" height="140" rx="7"/><rect x="304" y="140" width="14" height="150" rx="7"/><rect x="322" y="150" width="14" height="140" rx="7"/><rect x="340" y="144" width="14" height="146" rx="7"/></g>
+  <path d="M246 186h120M246 236h120" stroke="#a48c5c" stroke-width="5"/>
+  <g fill="#fff"><ellipse cx="257" cy="150" rx="9" ry="4"/><ellipse cx="275" cy="140" rx="9" ry="4"/><ellipse cx="293" cy="150" rx="9" ry="4"/><ellipse cx="311" cy="140" rx="9" ry="4"/><ellipse cx="329" cy="150" rx="9" ry="4"/><ellipse cx="347" cy="144" rx="9" ry="4"/></g>
+  <!-- 岩石 -->
+  <path d="M40 300q10-34 44-32 30 2 34 30z" fill="#8f8a85"/><path d="M48 284q20-18 50-10" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <path d="M290 300q6-30 38-30 32 0 34 30z" fill="#99938c"/><path d="M300 282q22-14 52-4" stroke="#fff" stroke-width="8" stroke-linecap="round" fill="none"/>
+  <g class="snow" fill="#fff"><circle cx="70" cy="70" r="3"/><circle cx="150" cy="40" r="2.5"/><circle cx="230" cy="64" r="3"/><circle cx="310" cy="58" r="2.5"/><circle cx="190" cy="100" r="2"/><circle cx="120" cy="90" r="2"/><circle cx="270" cy="110" r="2.5"/><circle cx="340" cy="96" r="2"/></g>
+</g>
+<!-- 水豚 -->
+<g>
+  <ellipse cx="200" cy="336" rx="122" ry="64" fill="#a26b3e"/>
+  <ellipse cx="142" cy="178" rx="14" ry="12" fill="#8c5a33"/><ellipse cx="258" cy="178" rx="14" ry="12" fill="#8c5a33"/>
+  <rect x="126" y="166" width="148" height="142" rx="64" fill="#b57a49"/>
+  <rect x="146" y="226" width="108" height="78" rx="38" fill="#c48b58"/>
+  <rect x="170" y="234" width="60" height="30" rx="15" fill="#6b4329"/>
+  <path d="M186 246q4 4 8 0M206 246q4 4 8 0" stroke="#3a2416" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M200 264v12M188 282q12 8 24 0" stroke="#5a3822" stroke-width="3" fill="none" stroke-linecap="round"/>
+  <path d="M154 212q11 10 22 0M224 212q11 10 22 0" stroke="#3a2416" stroke-width="4.2" fill="none" stroke-linecap="round"/>
+  <ellipse cx="156" cy="236" rx="13" ry="7" fill="#ff8fab" opacity=".5"/><ellipse cx="244" cy="236" rx="13" ry="7" fill="#ff8fab" opacity=".5"/>
+  <!-- 毛巾 -->
+  <g transform="rotate(-6 200 158)">
+    <rect x="162" y="142" width="76" height="30" rx="9" fill="#fff"/>
+    <path d="M178 144v26M222 144v26" stroke="#8fc7e8" stroke-width="5"/>
+    <path d="M166 168h68" stroke="#e6edf2" stroke-width="3"/>
+  </g>
+  <g class="zz" fill="#5a6b8c" font-family="Instrument Serif,Georgia,serif" font-style="italic"><text x="286" y="182" font-size="22">z</text><text x="300" y="164" font-size="16">z</text></g>
+</g>
+<!-- 溫泉水 -->
+<g clip-path="url(#arch)">
+  <path d="M30 316q22-9 44 0t44 0 44 0 44 0 44 0 44 0 44 0 44 0V400H30z" fill="url(#water)" opacity=".94"/>
+  <g fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".55"><path d="M90 340q16-6 32 0"/><path d="M262 352q18-6 36 0"/><path d="M172 368q22-6 44 0"/></g>
+  <g class="yuzu"><circle cx="104" cy="326" r="12" fill="#f6b93b"/><path d="M104 314q6-8 14-6-4 8-14 6z" fill="#5f9e47"/></g>
+  <g class="yuzu"><circle cx="292" cy="330" r="11" fill="#f6b93b"/><path d="M292 319q-7-7-14-4 5 7 14 4z" fill="#5f9e47"/></g>
+  <g class="yuzu"><circle cx="330" cy="318" r="9" fill="#f3a92e"/></g>
+  <!-- 湯桶 -->
+  <path d="M48 300h44l-6 34H54z" fill="#d9a066"/><path d="M50 308h40M52 324h36" stroke="#a8703c" stroke-width="3"/>
+</g>
+<g class="steam" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" opacity=".65">
+  <path d="M120 296q-10-14 0-28t0-28"/><path d="M200 140q-10-14 0-28t0-28" opacity=".0"/><path d="M286 300q-10-14 0-28t0-28"/>
+</g>
+</svg>

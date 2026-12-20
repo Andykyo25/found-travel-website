@@ -6,6 +6,7 @@ import { getSiteOrigin } from "@/lib/site-url";
 import { tripPath } from "@/lib/trip-values";
 import { tripDestinations } from "@/lib/destinations";
 import { allThemes, themeIndexable, themePath, themeTrips } from "@/lib/themes";
+import { personaPath, personas } from "@/lib/travel-quiz";
 import {
   departureMonthOptions,
   departureRows,
@@ -36,6 +37,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${origin}/vip`, changeFrequency: "monthly", priority: 0.7 },
     { url: `${origin}/privacy`, changeFrequency: "yearly", priority: 0.3 },
     { url: `${origin}/find-trip`, lastModified, changeFrequency: "weekly", priority: 0.9 },
+    { url: `${origin}/quiz`, changeFrequency: "monthly", priority: 0.8 },
+    ...personas.map((persona) => ({ url: `${origin}${personaPath(persona)}`, changeFrequency: "monthly" as const, priority: 0.6 })),
     {
       url: `${origin}/`,
       lastModified,

@@ -1,0 +1,102 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" role="img" aria-label="倉鼠・美食行程總召">
+<style>
+@media (prefers-reduced-motion: no-preference){
+.steam path{animation:rise 3.2s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+.steam path:nth-child(2){animation-delay:-1.1s}.steam path:nth-child(3){animation-delay:-2.1s}
+.lantern{animation:sway 4s ease-in-out infinite;transform-origin:96px 40px}
+.bite{animation:nom 2.4s ease-in-out infinite;transform-origin:262px 300px}
+}
+@keyframes rise{0%{opacity:0;transform:translateY(8px)}40%{opacity:.75}100%{opacity:0;transform:translateY(-16px)}}
+@keyframes sway{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(3deg)}}
+@keyframes nom{0%,70%,100%{transform:rotate(0)}80%{transform:rotate(-7deg)}90%{transform:rotate(2deg)}}
+</style>
+<defs>
+<clipPath id="arch"><path d="M40 400V200a160 160 0 0 1 320 0v200z"/></clipPath>
+<linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc99a"/><stop offset=".6" stop-color="#ffe3c4"/><stop offset="1" stop-color="#fff3e4"/></linearGradient>
+<radialGradient id="glow" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#fff6d6" stop-opacity=".9"/><stop offset="1" stop-color="#fff6d6" stop-opacity="0"/></radialGradient>
+</defs>
+<g clip-path="url(#arch)">
+  <rect width="400" height="400" fill="url(#sky)"/>
+  <circle cx="300" cy="160" r="90" fill="url(#glow)"/>
+  <g fill="#fff" opacity=".55"><circle cx="70" cy="250" r="7"/><circle cx="330" cy="235" r="5"/><circle cx="300" cy="275" r="9"/><circle cx="110" cy="300" r="4"/><circle cx="355" cy="300" r="6"/></g>
+  <!-- 直式招牌 -->
+  <g>
+    <path d="M310 96v16M326 96v16" stroke="#3a2a20" stroke-width="2"/>
+    <rect x="300" y="110" width="36" height="112" rx="4" fill="#2f4b7c"/>
+    <rect x="304" y="114" width="28" height="104" rx="2" fill="none" stroke="#fff3e4" stroke-width="1.5" opacity=".6"/>
+    <g font-family="Noto Serif TC,Songti TC,PMingLiU,serif" font-size="22" fill="#fff3e4" text-anchor="middle"><text x="318" y="144">た</text><text x="318" y="174">こ</text><text x="318" y="204">焼</text></g>
+  </g>
+  <!-- 小燈籠串 -->
+  <path d="M40 92q160 34 320 0" fill="none" stroke="#8a3f16" stroke-width="2" opacity=".5"/>
+  <g>
+    <ellipse cx="120" cy="104" rx="9" ry="11" fill="#e2574c"/><ellipse cx="160" cy="110" rx="9" ry="11" fill="#f6c453"/>
+    <ellipse cx="240" cy="110" rx="9" ry="11" fill="#e2574c"/><ellipse cx="280" cy="104" rx="9" ry="11" fill="#f6c453"/>
+    <ellipse cx="318" cy="98" rx="9" ry="11" fill="#e2574c"/>
+  </g>
+  <!-- 大燈籠 -->
+  <g class="lantern">
+    <path d="M96 40v34" stroke="#3a2a20" stroke-width="2"/>
+    <rect x="80" y="70" width="32" height="8" rx="3" fill="#2b2420"/>
+    <ellipse cx="96" cy="118" rx="36" ry="44" fill="#d9483b"/>
+    <path d="M62 102q34 8 68 0M60 118q36 8 72 0M62 134q34 8 68 0" stroke="#b8362b" stroke-width="2" fill="none"/>
+    <ellipse cx="84" cy="104" rx="8" ry="22" fill="#fff" opacity=".18"/>
+    <text x="96" y="130" font-family="Noto Serif TC,Songti TC,PMingLiU,serif" font-size="34" fill="#fff6ea" text-anchor="middle">食</text>
+    <rect x="80" y="158" width="32" height="8" rx="3" fill="#2b2420"/>
+    <path d="M90 166v12M96 166v16M102 166v12" stroke="#2b2420" stroke-width="2"/>
+  </g>
+</g>
+<!-- 倉鼠 -->
+<g>
+  <ellipse cx="200" cy="318" rx="104" ry="92" fill="#e9a15f"/>
+  <ellipse cx="200" cy="336" rx="66" ry="64" fill="#fff4e6"/>
+  <circle cx="138" cy="160" r="25" fill="#e9a15f"/><circle cx="138" cy="160" r="14" fill="#f7a8b8"/>
+  <circle cx="262" cy="160" r="25" fill="#e9a15f"/><circle cx="262" cy="160" r="14" fill="#f7a8b8"/>
+  <circle cx="200" cy="226" r="84" fill="#e9a15f"/>
+  <path d="M168 150q32-14 64 0q-8 22-32 24q-24-2-32-24z" fill="#d98a48" opacity=".55"/>
+  <ellipse cx="200" cy="256" rx="60" ry="44" fill="#fff4e6"/>
+  <ellipse cx="136" cy="258" rx="40" ry="36" fill="#fff4e6"/>
+  <ellipse cx="264" cy="258" rx="40" ry="36" fill="#fff4e6"/>
+  <ellipse cx="136" cy="286" rx="30" ry="8" fill="#f1d6bb" opacity=".7"/>
+  <ellipse cx="264" cy="286" rx="30" ry="8" fill="#f1d6bb" opacity=".7"/>
+  <ellipse cx="176" cy="214" rx="8.5" ry="10.5" fill="#2b2420"/><circle cx="179" cy="209.5" r="3.2" fill="#fff"/>
+  <ellipse cx="224" cy="214" rx="8.5" ry="10.5" fill="#2b2420"/><circle cx="227" cy="209.5" r="3.2" fill="#fff"/>
+  <ellipse cx="146" cy="250" rx="15" ry="8" fill="#ff8fab" opacity=".6"/>
+  <ellipse cx="254" cy="250" rx="15" ry="8" fill="#ff8fab" opacity=".6"/>
+  <ellipse cx="200" cy="238" rx="7.5" ry="5.5" fill="#e0607e"/>
+  <path d="M190 248q5 7 10 0q5 7 10 0" stroke="#8a3f16" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <!-- 必吃清單 -->
+  <g transform="rotate(-12 146 310) translate(0 -12)">
+    <rect x="116" y="284" width="60" height="76" rx="5" fill="#fff" stroke="#ecd3b8" stroke-width="2"/>
+    <rect x="116" y="284" width="60" height="16" rx="5" fill="#e8317c"/>
+    <text x="146" y="296.5" font-family="PingFang TC,Microsoft JhengHei,sans-serif" font-size="10" font-weight="700" fill="#fff" text-anchor="middle">必吃清單</text>
+    <g stroke="#cdbfae" stroke-width="3" stroke-linecap="round"><path d="M138 312h28M138 326h28M138 340h22"/></g>
+    <g stroke="#e8317c" stroke-width="2.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M124 311l4 4 6-7M124 325l4 4 6-7"/></g>
+    <rect x="124" y="335" width="9" height="9" rx="2" fill="none" stroke="#cdbfae" stroke-width="2"/>
+  </g>
+  <ellipse cx="160" cy="312" rx="15" ry="12" fill="#f6c79d"/>
+  <!-- 章魚燒 -->
+  <g class="bite">
+    <path d="M262 300l34-62" stroke="#c99a62" stroke-width="3.5" stroke-linecap="round"/>
+    <circle cx="282" cy="262" r="19" fill="#c77d3a"/>
+    <path d="M264 258q18-16 36 0q-4 8-18 8t-18-8z" fill="#5b3418"/>
+    <path d="M268 256l6-5 6 5 6-5 6 5 6-5" stroke="#fff" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+    <g fill="#6fa64a"><circle cx="276" cy="270" r="1.8"/><circle cx="288" cy="273" r="1.8"/><circle cx="282" cy="279" r="1.6"/></g>
+    <ellipse cx="258" cy="306" rx="15" ry="12" fill="#f6c79d"/>
+  </g>
+</g>
+<!-- 吧台與章魚燒盒 -->
+<g clip-path="url(#arch)">
+  <rect x="0" y="352" width="400" height="48" fill="#c98a52"/>
+  <rect x="0" y="346" width="400" height="10" fill="#dca06d"/>
+  <path d="M40 372h320M40 388h320" stroke="#b5743f" stroke-width="1.5" opacity=".6"/>
+</g>
+<g>
+  <path d="M60 334h108l-10 18H70z" fill="#e7c08b"/>
+  <g><circle cx="84" cy="330" r="12" fill="#c77d3a"/><circle cx="111" cy="330" r="12" fill="#c77d3a"/><circle cx="138" cy="330" r="12" fill="#c77d3a"/></g>
+  <path d="M73 326q11-10 22 0M100 326q11-10 22 0M127 326q11-10 22 0" stroke="#5b3418" stroke-width="7" stroke-linecap="round" fill="none"/>
+  <path d="M74 322l5-3 5 3 5-3 5 3M101 322l5-3 5 3 5-3 5 3M128 322l5-3 5 3 5-3 5 3" stroke="#fff" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+  <g class="steam" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" opacity=".75">
+    <path d="M86 306q-6-8 0-16t0-16"/><path d="M112 302q-6-8 0-16t0-16"/><path d="M138 306q-6-8 0-16t0-16"/>
+  </g>
+</g>
+</svg>

@@ -6,6 +6,7 @@ const navigation: NavLink[] = [
   { href: "/#journeys", label: "精選行程" },
   { href: "/dates", label: "出發團期" },
   { href: "/find-trip", label: "AI 幫我找旅行" },
+  { href: "/quiz", label: "旅伴測驗" },
   { href: "/news", label: "最新消息" },
   { href: "/vip", label: "VIP集點" },
   { href: "/about", label: "關於我們" },
