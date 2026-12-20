@@ -72,7 +72,12 @@ export function TravelQuiz({ invite }: { invite: Invite }) {
     const href = `${personaPath(result.persona)}?${query}`;
     router.prefetch(href);
     const timer = window.setInterval(() => setSpin((value) => value + 1), 110);
-    const done = window.setTimeout(() => router.push(href), revealMs);
+    // 帶著朋友暱稱時整頁載入：站內換頁會被 GA 記成一次瀏覽（連同網址裡的暱稱），
+    // 整頁載入時結果頁會先把暱稱從網址列拿掉，GA 才載入（見 HideNickname）。
+    const done = window.setTimeout(() => {
+      if (query.has("name")) window.location.assign(new URL(href, window.location.href));
+      else router.push(href);
+    }, revealMs);
     return () => {
       window.clearInterval(timer);
       window.clearTimeout(done);

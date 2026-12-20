@@ -571,6 +571,6 @@ export function personaTrips(persona: TravelPersona, trips: Trip[], { limit = 4,
 }
 
 /** 測驗統計事件（只記事件與人格，不記任何個人資料）。 */
-export const quizEvents = ["start", "complete", "share", "invite", "trip_click"] as const;
+export const quizEvents = ["start", "complete", "share", "invite"] as const;
 export type QuizEvent = (typeof quizEvents)[number];
 export const quizShareChannels = ["line", "facebook", "threads", "copy", "native", "image"] as const;

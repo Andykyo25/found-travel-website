@@ -26,6 +26,7 @@ import {
   worstMatch,
   type TravelPersona,
 } from "@/lib/travel-quiz";
+import { HideNickname } from "../HideNickname";
 import { PersonaCast } from "../PersonaCast";
 import { QuizShare } from "../QuizShare";
 import styles from "../quiz.module.css";
@@ -105,6 +106,7 @@ export default async function PersonaPage({ params, searchParams }: PageProps) {
 
   return (
     <>
+      {query.name !== undefined ? <HideNickname /> : null}
       <main className={`public-page ${styles.page}`} style={personaStyle(persona)}>
         <a className="skip-link" href="#persona-title">跳至測驗結果</a>
         <SiteHeader brandName={content.brandName} lineUrl={content.lineUrl} active="/quiz" />

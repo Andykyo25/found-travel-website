@@ -16,7 +16,9 @@ import {
   scoreAnswers,
   worstMatch,
 } from "../lib/travel-quiz.ts";
-import { parseQuizEvent } from "../lib/quiz-events.ts";
+import { readFile } from "node:fs/promises";
+import vm from "node:vm";
+import { hideNicknameScript, parseQuizEvent, quizAnalyticsEvent } from "../lib/quiz-events.ts";
 import { normalizeInquiryPath } from "../lib/inquiry-events.ts";
 
 const axes = quizAxes.map((axis) => axis.id);
@@ -138,4 +140,30 @@ test("LINE and form inquiries from quiz pages are counted", () => {
   assert.equal(normalizeInquiryPath("/quiz"), "/quiz");
   assert.equal(normalizeInquiryPath("/quiz/otter?s=64-73-75&with=capybara"), "/quiz/otter");
   assert.equal(normalizeInquiryPath("/quiz/otter/extra"), null);
+});
+
+test("GA4 gets the same quiz events, with no nickname or free text", () => {
+  assert.deepEqual(quizAnalyticsEvent("start"), ["quiz_start", {}]);
+  assert.deepEqual(quizAnalyticsEvent("complete", { persona: "otter" }), ["quiz_complete", { persona: "otter" }]);
+  // 分享用 GA 建議的 share 事件：method 是管道、content_type 分結果或邀請、item_id 是人格。
+  assert.deepEqual(quizAnalyticsEvent("share", { persona: "otter", channel: "line" }), ["share", { content_type: "quiz_result", method: "line", item_id: "otter" }]);
+  assert.deepEqual(quizAnalyticsEvent("invite", { persona: "cat", channel: "copy" }), ["share", { content_type: "quiz_invite", method: "copy", item_id: "cat" }]);
+});
+
+test("the friend's nickname leaves the address bar before GA loads", async () => {
+  const run = (href) => {
+    const calls = [];
+    const location = new URL(href);
+    vm.runInNewContext(hideNicknameScript, { URL, location, history: { state: { keep: 1 }, replaceState: (...args) => calls.push(args) } });
+    return calls;
+  };
+  assert.deepEqual(run("https://tabiyoi.com/quiz?from=otter&name=%E5%B0%8F%E7%BE%8E"), [[{ keep: 1 }, "", "/quiz?from=otter"]]);
+  assert.deepEqual(run("https://tabiyoi.com/quiz/cat?s=72-58-64&with=otter&name=Amy#share"), [[{ keep: 1 }, "", "/quiz/cat?s=72-58-64&with=otter#share"]]);
+  assert.deepEqual(run("https://tabiyoi.com/quiz/cat?s=72-58-64"), []);
+  const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
+  const [quizPage, resultPage, quiz] = await Promise.all([read("app/quiz/page.tsx"), read("app/quiz/[type]/page.tsx"), read("app/quiz/TravelQuiz.tsx")]);
+  assert.match(quizPage, /params\.name !== undefined \? <HideNickname \/> : null/);
+  assert.match(resultPage, /query\.name !== undefined \? <HideNickname \/> : null/);
+  // 測完帶著暱稱跳結果頁時整頁載入，不用站內換頁（GA 會把站內換頁連網址一起記下來）。
+  assert.match(quiz, /if \(query\.has\("name"\)\) window\.location\.assign\(new URL\(href, window\.location\.href\)\);\s*else router\.push\(href\);/);
 });

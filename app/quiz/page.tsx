@@ -6,6 +6,7 @@ import { SiteHeader } from "@/app/components/SiteHeader";
 import { socialMetadata } from "@/lib/page-metadata";
 import { getSiteContent } from "@/lib/site-content";
 import { cleanNickname, findPersona, quizAxes } from "@/lib/travel-quiz";
+import { HideNickname } from "./HideNickname";
 import { PersonaCast } from "./PersonaCast";
 import { TravelQuiz } from "./TravelQuiz";
 import styles from "./quiz.module.css";
@@ -37,6 +38,7 @@ export default async function QuizPage({ searchParams }: SearchParams) {
 
   return (
     <>
+      {params.name !== undefined ? <HideNickname /> : null}
       <main className={`public-page ${styles.page}`}>
         <a className="skip-link" href="#quiz-title">跳至測驗</a>
         <SiteHeader brandName={content.brandName} lineUrl={content.lineUrl} active="/quiz" />
