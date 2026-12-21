@@ -161,7 +161,19 @@
 .shareButtons a:hover, .shareButtons button:hover { border-color: var(--f-forest); }
 .shareButtons .shareLine { border-color: #06c755; background: #06c755; color: #fff; }
 .shareButtons .shareLine:hover { border-color: #05a648; background: #05a648; }
-.storyLink { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 16px; border-bottom: 1px solid currentColor; color: var(--q-accent); font-size: 15px; font-weight: 600; }
+.shareResult { display: grid; grid-template-columns: clamp(118px, 34%, 210px) minmax(0, 1fr); gap: clamp(16px, 2.4vw, 30px); align-items: center; }
+.storyCard { margin: 0; }
+.storyCard img { display: block; width: 100%; height: auto; border-radius: clamp(12px, 1.4vw, 18px); box-shadow: 0 20px 36px -26px rgba(28, 46, 38, 0.6); -webkit-touch-callout: default; }
+.shareCopy > p { margin: 8px 0 0; color: var(--f-ink-2); font-size: 14.5px; line-height: 1.8; }
+.shareButtons .sharePrimary { border-color: var(--q-deep); background: var(--q-deep); color: #fff; }
+.shareButtons .sharePrimary:hover { border-color: var(--f-ink); background: var(--f-ink); }
+/* 手機（觸控）提示長按存圖；有滑鼠的電腦改成下載連結。 */
+.shareGroup .pointerOnly { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  .shareGroup .touchOnly { display: none; }
+  .shareGroup p.pointerOnly { display: block; }
+  .shareButtons a.pointerOnly { display: inline-flex; }
+}
 .nickname { display: grid; gap: 8px; margin-top: 18px; color: var(--f-ink-2); font-size: 13.5px; }
 .nickname input { min-height: 46px; padding: 0 14px; border: 1px solid var(--f-line); border-radius: 12px; background: var(--f-paper); color: var(--f-ink); font: 16px/1.4 var(--f-sans); }
 .nickname input:focus { outline: 2px solid var(--q-accent); outline-offset: 1px; }
@@ -195,4 +207,5 @@
   .matchCard { grid-template-columns: 92px minmax(0, 1fr); }
   .castGrid a { padding: 8px 10px 16px; border-radius: 18px; }
   .castGrid small { display: none; }
+  .shareResult .shareButtons > * { flex: 1 1 100%; }
 }

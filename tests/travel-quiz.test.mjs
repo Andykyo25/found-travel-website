@@ -131,7 +131,7 @@ test("recommended trips: bookable first by date, one per rule in turn, no repeat
 test("quiz stats accept only known events, personas and channels", () => {
   assert.deepEqual(parseQuizEvent({ event: "start" }), { event: "start" });
   assert.deepEqual(parseQuizEvent({ event: "share", persona: "otter", channel: "line" }), { event: "share", persona: "otter", channel: "line" });
-  for (const bad of [null, "start", {}, { event: "hack" }, { event: "share", persona: "dragon" }, { event: "share", channel: "email" }, { event: "complete", persona: 3 }]) {
+  for (const bad of [null, "start", {}, { event: "hack" }, { event: "share", persona: "dragon" }, { event: "share", channel: "email" }, { event: "share", channel: "threads" }, { event: "complete", persona: 3 }]) {
     assert.equal(parseQuizEvent(bad), null, JSON.stringify(bad));
   }
 });
