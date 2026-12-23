@@ -17,6 +17,8 @@ export type RegionDefinition = {
   match: string[];
   /** 頁面標題；省略時是「{name}旅遊行程」。 */
   title?: string;
+  /** 搜尋結果上的地名；省略時同 name。單看名稱會認錯地方時才填（「東北」也可能是中國東北）。 */
+  searchName?: string;
   /** 地區介紹（一段）。 */
   guide?: string;
 };
@@ -41,6 +43,7 @@ const regionsByDestination: Record<string, RegionDefinition[]> = {
     {
       slug: "tohoku",
       name: "東北",
+      searchName: "日本東北",
       match: ["東北", "藏王", "山形"],
       guide: "東北以溫泉、雪景和紅葉聞名：冬天藏王的樹冰、銀山溫泉的雪夜，秋天的奧入瀨溪流與八幡平，都是最具代表性的風景。人潮比東京、大阪少，適合想慢慢泡湯、看風景的旅人。",
     },
@@ -84,6 +87,7 @@ const regionsByDestination: Record<string, RegionDefinition[]> = {
     {
       slug: "shikoku",
       name: "四國",
+      searchName: "日本四國",
       match: ["四國"],
       guide: "四國是日本人潮相對少的地區：香川的讚岐烏龍麵、德島的鳴門漩渦與祖谷溪、愛媛的道後溫泉，步調悠閒，適合去過東京、大阪後想換個口味的旅人。",
     },

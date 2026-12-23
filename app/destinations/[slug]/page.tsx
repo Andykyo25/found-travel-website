@@ -6,7 +6,8 @@ import { SiteFooter } from "@/app/components/SiteFooter";
 import { SiteHeader } from "@/app/components/SiteHeader";
 import { SplitText } from "@/app/components/SplitText";
 import { decodePathSegment, destinationIntro, destinationTitle, findTripDestination, tripDestinations } from "@/lib/destinations";
-import { socialMetadata, truncateText } from "@/lib/page-metadata";
+import { destinationSeoDescription, destinationSeoTitle } from "@/lib/destination-seo";
+import { socialMetadata } from "@/lib/page-metadata";
 import { getSiteContent } from "@/lib/site-content";
 import { getSiteOrigin } from "@/lib/site-url";
 import { breadcrumbJsonLd, faqJsonLd } from "@/lib/structured-data";
@@ -20,12 +21,12 @@ type PageProps = { params: Promise<{ slug: string }> };
 
 export async function generateMetadata({ params }: PageProps) {
   const { slug } = await params;
-  const destination = findTripDestination(tripDestinations((await getSiteContent()).trips), slug);
+  const content = await getSiteContent();
+  const destination = findTripDestination(tripDestinations(content.trips), slug);
   if (!destination) return { title: "找不到這個目的地" };
 
-  const places = destination.regions.map((region) => region.name).filter((name) => name !== destination.name);
-  const title = `${destinationTitle(destination.name)}${places.length > 1 ? `｜${places.slice(0, 4).join("、")}` : ""}`;
-  const description = truncateText(destinationIntro(destination), 160);
+  const title = destinationSeoTitle(destination);
+  const description = destinationSeoDescription(destination, content.brandName);
   return {
     title,
     description,

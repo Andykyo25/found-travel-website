@@ -12,7 +12,7 @@ import { breadcrumbJsonLd } from "@/lib/structured-data";
 
 export const dynamic = "force-dynamic";
 
-const title = "旅遊目的地總覽";
+const title = "跟團旅遊目的地｜日本、韓國、東南亞、歐洲行程總覽";
 const description = "找到了旅行社的全部行程，依日本、韓國、東南亞、歐洲等目的地分類，一次看每個地區有哪些行程可以選。";
 
 export const metadata = {

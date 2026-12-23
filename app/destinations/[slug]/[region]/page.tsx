@@ -8,7 +8,8 @@ import { SplitText } from "@/app/components/SplitText";
 import { DestinationTripRow } from "@/app/components/DestinationTripRow";
 import { decodePathSegment, destinationTitle, findDestinationRegion, findTripDestination, regionIntro, tripDestinations } from "@/lib/destinations";
 import { regionFaqs } from "@/lib/destination-guides";
-import { socialMetadata, truncateText } from "@/lib/page-metadata";
+import { regionSeoDescription, regionSeoTitle } from "@/lib/destination-seo";
+import { socialMetadata } from "@/lib/page-metadata";
 import { getSiteContent } from "@/lib/site-content";
 import { getSiteOrigin } from "@/lib/site-url";
 import { breadcrumbJsonLd, faqJsonLd } from "@/lib/structured-data";
@@ -31,11 +32,11 @@ async function loadRegion(slug: string, regionKey: string) {
 
 export async function generateMetadata({ params }: PageProps) {
   const { slug, region: regionKey } = await params;
-  const { region } = await loadRegion(slug, regionKey);
+  const { content, region } = await loadRegion(slug, regionKey);
   if (!region) return { title: "找不到這個地區" };
 
-  const title = `${region.title}｜${region.trips.length} 個行程`;
-  const description = truncateText(`${regionIntro(region)}${region.guide ?? ""}`, 160);
+  const title = regionSeoTitle(region);
+  const description = regionSeoDescription(region, content.brandName);
   return {
     title,
     description,

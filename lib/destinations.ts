@@ -58,6 +58,8 @@ export type DestinationRegion = {
   /** 「北海道旅遊行程」。 */
   title: string;
   guide: string | null;
+  /** 搜尋結果上的地名，例如「日本東北」；多半和 name 相同。 */
+  searchName: string;
   destination: { name: string; slug: string; path: string };
   /** 屬於這個地區的行程（跨地區的行程也算），有公布團期的排在前面。 */
   trips: Trip[];
@@ -118,6 +120,7 @@ function groupDestinations(trips: Trip[], today: number): TripDestination[] {
         path: `${path}/${definition.slug}`,
         title: regionTitle(definition),
         guide: definition.guide ?? null,
+        searchName: definition.searchName ?? definition.name,
         destination: { name, slug, path },
         trips: summary.ordered,
         datedCount: summary.datedCount,
