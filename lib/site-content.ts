@@ -1,5 +1,5 @@
 import { defaultHeroImages, normalizeHeroImages } from "./hero-slides";
-import { cleanTripSlug, formatDepartureDate, taipeiTodayTime } from "@/lib/trip-values";
+import { cleanTripSlug, daysLabel, formatDepartureDate, taipeiTodayTime } from "@/lib/trip-values";
 import { carryPreviousSlugs, suggestTripSlug, uniqueTripSlug } from "@/lib/trip-slug";
 import { applyAutoPrices, stampTripUpdates } from "@/lib/trip-summary";
 import { removeExpiredFromContent } from "@/lib/departure-tools";
@@ -777,8 +777,8 @@ async function forVisitors(content: SiteContent): Promise<SiteContent> {
   const shown = applyAutoPrices(applyTourFeed(withPdfs, feed.snapshot, feed.links, today), today);
   // 下架分類（lib/withdrawn-trips.ts）的行程在這裡拿掉，前台每一頁都讀不到。
   return { ...shown, trips: listedTrips(shown.trips).map((trip) => {
-    if (!trip.feedProductKey && !trip.plans.some((plan) => plan.driveFileId)) return trip;
-    const publicTrip = { ...trip };
+    const publicTrip = { ...trip, days: daysLabel(trip.days) };
+    if (!trip.feedProductKey && !trip.plans.some((plan) => plan.driveFileId)) return publicTrip;
     delete publicTrip.feedProductKey;
     publicTrip.plans = trip.plans.map((plan) => {
       if (!plan.driveFileId) return plan;

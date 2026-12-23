@@ -87,6 +87,12 @@ export function cleanTripSlug(value: string) {
   return typingTripSlug(value).replace(/-+/g, "-").replace(/^-|-$/g, "");
 }
 
+/** 天數欄只填了數字（「5」）時補上「日」，前台才不會出現「大阪 5團體行程」。 */
+export function daysLabel(days: string) {
+  const text = days.trim();
+  return /^\d+$/.test(text) ? `${text}日` : days;
+}
+
 // Parse the amount only; numbers in notes such as “228連假” are not prices.
 export function priceValue(value: string) {
   const match = value

@@ -6,7 +6,7 @@
 //
 // 分類沿用後台的「行程分類」欄位（trip.badge），不另外維護一份清單。只 import type 與純函式。
 import type { Trip } from "@/lib/site-content";
-import { bookableDepartures, priceValue, upcomingDepartures } from "@/lib/trip-values";
+import { bookableDepartures, departureAvailability, priceValue, upcomingDepartures } from "@/lib/trip-values";
 import { matchesRegion, minRegionTrips, primaryRegion, regionDefinitions, regionTitle } from "@/lib/destination-regions";
 
 // 網址用英文代稱；清單裡沒有的分類直接用分類名稱當網址（中文網址一樣能用）。
@@ -189,6 +189,20 @@ export function datedSentence({ trips, datedCount, lowestPrice }: { trips: Trip[
       : "";
   const enquiry = datedCount < trips.length ? `${datedCount > 0 ? "其餘" : ""}行程的團期與報價可直接問 Yui` : "";
   return [dated, enquiry].filter(Boolean).join("；");
+}
+
+/**
+ * 找不到頁面時推薦的行程：只挑還能報名的，每個分類最多一個（可報名日期最多的那個），
+ * 讓不同目的地都看得到；日期最多的分類排前面。
+ */
+export function suggestedTrips(trips: Trip[], limit = 6, today?: number) {
+  const best = new Map<string, { trip: Trip; open: number }>();
+  for (const trip of trips) {
+    const category = trip.badge?.trim();
+    const open = upcomingDepartures(trip.departures, today).filter((item) => departureAvailability(item.note) !== "full").length;
+    if (category && open > (best.get(category)?.open ?? 0)) best.set(category, { trip, open });
+  }
+  return [...best.values()].sort((a, b) => b.open - a.open).slice(0, limit).map((item) => item.trip);
 }
 
 /**

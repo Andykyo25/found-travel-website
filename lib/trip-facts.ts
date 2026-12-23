@@ -13,6 +13,16 @@ export type TripFacts = {
   summary: string;
   items: { label: string; value: string }[];
   faqs: TripFaq[];
+  /** 上面句子用的數字，給搜尋結果的描述（lib/trip-seo.ts）另外組句子用。 */
+  stats: {
+    /** 「每人 NT$35,900 起」；沒有可判讀的價格時是空字串。 */
+    priceText: string;
+    /** 最近可報名的出發日；沒有時是空字串。 */
+    next: string;
+    upcomingCount: number;
+    openCount: number;
+    airlines: string[];
+  };
 };
 
 type FactTrip = Pick<Trip, "title" | "region" | "days" | "price" | "departures" | "plans">;
@@ -105,5 +115,5 @@ export function tripFacts(trip: FactTrip, company: FactCompany, todayTime: numbe
   if (airlines.length > 0) add(`${trip.title}搭哪家航空？`, `依出發日期搭乘${airlines.join("、")}，各團期的航空標示在出發日期旁。`);
   add(`怎麼報名${trip.title}？`, `在本頁選好出發日期後按「確認名額與完整團費」，或直接 LINE 找 Yui 聊旅行。行程由${licensed}出團。`);
 
-  return { summary, items, faqs };
+  return { summary, items, faqs, stats: { priceText, next, upcomingCount: upcoming.length, openCount: open.length, airlines } };
 }

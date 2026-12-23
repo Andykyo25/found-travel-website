@@ -17,7 +17,7 @@ function fakeBucket(t) {
   t.mock.method(console, "error", () => {});
   clearPublicContentCache();
   t.after(clearPublicContentCache);
-  const bucket = { reads: 0, brand: "第一版", down: false, gate: null };
+  const bucket = { reads: 0, trips: defaultSiteContent.trips, brand: "第一版", down: false, gate: null };
   t.mock.method(S3Client.prototype, "send", async (command) => {
     if (command.constructor.name !== "GetObjectCommand") return { ETag: '"saved"' };
     // 團期與行程 PDF 同步的結果另外存放，這裡只數發布內容的讀取；假 Bucket 裡沒有同步結果。
@@ -26,11 +26,19 @@ function fakeBucket(t) {
     const brand = bucket.brand;
     if (bucket.gate) await bucket.gate;
     if (bucket.down) throw new Error("simulated storage outage");
-    return { ETag: '"v"', Body: { transformToString: async () => JSON.stringify({ ...defaultSiteContent, brandName: brand }) } };
+    return { ETag: '"v"', Body: { transformToString: async () => JSON.stringify({ ...defaultSiteContent, trips: bucket.trips, brandName: brand }) } };
   });
   return bucket;
 }
 const settle = () => new Promise((resolve) => setImmediate(resolve));
+
+test("visitors see days with a unit even when the studio only has a number", async (t) => {
+  const bucket = fakeBucket(t);
+  const [first, second] = defaultSiteContent.trips;
+  // 後台天數只填「5」：原本行程頁、首頁卡片與團期表都會少一個「日」（「大阪 5團體行程」）。
+  bucket.trips = [{ ...first, days: "5" }, { ...second, days: "6天4夜" }];
+  assert.deepEqual((await getSiteContent()).trips.map((trip) => trip.days), ["5日", "6天4夜"]);
+});
 
 test("visitors within 30 seconds share one bucket read", async (t) => {
   const bucket = fakeBucket(t);

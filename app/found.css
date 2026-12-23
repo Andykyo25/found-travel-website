@@ -708,6 +708,17 @@ html[data-intro="skip"] .fh-intro { display: none; }
 .fh-404-actions { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 36px; animation: fh-up 1.2s var(--f-ease) 0.55s both; }
 .fh-404-stage h1 { animation: none; }
 .fh-404-stage h1 .split-phrase { display: inline-block; }
+.fh-404-trips { position: relative; width: 100%; max-width: calc(var(--f-max) - 40px); margin: clamp(48px, 6vw, 88px) auto 0; }
+.fh-404-trips h2 { margin: 0 0 20px; font: 500 clamp(1.3rem, 1.1rem + 0.8vw, 1.7rem)/1.5 var(--f-serif); }
+.fh-404-trips ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 40px; margin: 0; padding: 0; list-style: none; }
+.fh-404-trips li { border-top: 1px solid rgba(255, 255, 255, 0.22); }
+.fh-404-trips li a { display: grid; align-content: start; gap: 4px; height: 100%; padding: 20px 0 24px; color: #fff; }
+.fh-404-trips li small, .fh-404-trips li span { font-size: 14px; line-height: 1.7; color: rgba(250, 248, 243, 0.78); }
+.fh-404-trips li strong { font: 500 1.2rem/1.5 var(--f-serif); }
+.fh-404-trips li a:hover strong, .fh-404-more:hover { text-decoration: underline; text-underline-offset: 5px; }
+.fh-404-more { display: inline-flex; align-items: center; min-height: 44px; margin-top: 12px; color: #fff; }
+@media (max-width: 900px) { .fh-404-trips ul { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .fh-404-trips ul { grid-template-columns: 1fr; } .fh-404-trips li a { padding: 16px 0 18px; } }
 
 /* ---------- 可及性微調：字級下限與點擊範圍 ---------- */
 .fh .fh-tools-panel .tool-note { font-size: 13px; }

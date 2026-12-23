@@ -11,7 +11,7 @@ import Link from "next/link";
 import { Fragment } from "react";
 import { notFound, permanentRedirect } from "next/navigation";
 import { destinationPath, destinationTitle, relatedTrips, tripDestinations, tripRegionPage } from "@/lib/destinations";
-import { socialMetadata, truncateText } from "@/lib/page-metadata";
+import { socialMetadata } from "@/lib/page-metadata";
 import { DepartureTable } from "@/app/components/DepartureTable";
 import { TripPlanCard } from "@/app/components/TripPlanCard";
 import { getSiteContent } from "@/lib/site-content";
@@ -23,6 +23,7 @@ import { SiteHeader } from "@/app/components/SiteHeader";
 import { SiteFooter } from "@/app/components/SiteFooter";
 import { SplitText } from "@/app/components/SplitText";
 import { tripFacts } from "@/lib/trip-facts";
+import { tripSeoDescription, tripSeoTitle } from "@/lib/trip-seo";
 import { CommunityInline } from "@/app/components/CommunityInvite";
 import { themePath, tripThemes } from "@/lib/themes";
 
@@ -38,12 +39,11 @@ export async function generateMetadata({ params }: PageProps) {
   const trip = findTripByPathKey(content.trips, slug);
   if (!trip) return { title: "找不到這條行程" };
 
-  // 多數行程沒有填團期與團費（請旅客洽詢）：標題不能說有「出發日期與團費」。
-  const dated = upcomingDepartures(trip.departures).length > 0;
-  const title = dated ? `${trip.title} 出發日期與團費` : `${trip.title} 行程內容與報價洽詢`;
-  // 描述用「行程速覽」那一句：價格與日期跟頁面同步。業務寫的摘要常帶著當時的價格與表情符號，
-  // 放進搜尋結果會和頁面上的即時起價對不上。
-  const description = truncateText(tripFacts(trip, content, taipeiTodayTime()).summary, 160);
+  // 標題補上目的地與「跟團」，描述先寫價格與最近出發日（lib/trip-seo.ts）；數字和「行程速覽」同一份。
+  // 業務寫的摘要常帶著當時的價格與表情符號，放進搜尋結果會和頁面上的即時起價對不上，所以不用。
+  const facts = tripFacts(trip, content, taipeiTodayTime());
+  const title = tripSeoTitle(trip, facts.stats.upcomingCount > 0);
+  const description = tripSeoDescription(trip, facts, content.brandName);
 
   return {
     title,
