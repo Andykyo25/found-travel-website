@@ -3,7 +3,7 @@ import { cleanTripSlug, daysLabel, formatDepartureDate, taipeiTodayTime } from "
 import { carryPreviousSlugs, suggestTripSlug, uniqueTripSlug } from "@/lib/trip-slug";
 import { applyAutoPrices, stampTripUpdates } from "@/lib/trip-summary";
 import { removeExpiredFromContent } from "@/lib/departure-tools";
-import { applyTourFeed } from "@/lib/tour-feed-overlay";
+import { applyTourFeed, isFeedStale } from "@/lib/tour-feed-overlay";
 import { getTourFeedState } from "@/lib/tour-feed-store";
 import { applyDrivePdfs, isDriveFileId } from "@/lib/drive-pdf";
 import { isFeedProductKey } from "./tour-feed-match";
@@ -718,14 +718,16 @@ let lastSuccessfulContent: SiteContent | null = null;
 // 手上的內容超過 10 分鐘就不再直接沿用，等讀完 Bucket 才回應。
 const publicContentTtlMs = 30_000;
 const publicContentMaxAgeMs = 10 * 60_000;
-let publicContent: { content: SiteContent; at: number } | null = null;
+let publicContent: { content: SiteContent; at: number; etag: string | null } | null = null;
 let publicContentRefresh: Promise<SiteContent> | null = null;
 let publicContentRefreshFailed = false;
 // 每次換內容就加一：背景重讀若是在儲存之前開始的，讀到的是舊內容，不能蓋掉剛存好的新內容。
 let publicContentVersion = 0;
 
-function setPublicContent(content: SiteContent) {
-  publicContent = { content, at: Date.now() };
+function setPublicContent(content: SiteContent, etag: string | null = null) {
+  // 重讀到的還是同一版（etag 沒變）：沿用手上的物件，整理好的前台內容（forVisitors）才能繼續用。
+  const same = etag !== null && publicContent?.etag === etag;
+  publicContent = { content: same ? publicContent!.content : content, at: Date.now(), etag };
   publicContentVersion += 1;
   publicContentRefreshFailed = false;
 }
@@ -733,10 +735,10 @@ function setPublicContent(content: SiteContent) {
 function refreshPublicContent(): Promise<SiteContent> {
   const version = publicContentVersion;
   publicContentRefresh ??= loadSiteContentWithMeta()
-    .then(({ content }) => {
+    .then(({ content, meta }) => {
       if (version !== publicContentVersion && publicContent) return publicContent.content;
-      setPublicContent(content);
-      return content;
+      setPublicContent(content, meta.etag);
+      return publicContent!.content;
     })
     .catch((error) => {
       publicContentRefreshFailed = true;
@@ -770,9 +772,32 @@ async function publishedContent(strict: boolean): Promise<SiteContent> {
 // 後台編輯用 getSiteContentWithMeta()，拿到的是原樣儲存的內容。
 // 業務系統同步來的團期在這裡套上去（有對應的行程才會換），再算起始價格。
 // 業務系統 Drive 上有更新版的行程 PDF，也在這裡換上（同樣只在讀取時套用）。
+//
+// 整理一次要比對每個方案和每個團期，一頁又會取好幾次內容（標題、頁面、404 備用頁），
+// 所以留下上一次的結果：發布內容、團期、PDF、日期都沒變就直接沿用。各頁共用同一份，不可以就地修改。
+type VisitorContent = {
+  content: SiteContent;
+  feed: Awaited<ReturnType<typeof getTourFeedState>>;
+  pdfs: Awaited<ReturnType<typeof getDrivePdfState>>;
+  today: number;
+  /** 團期同步停太久就不再套用（isFeedStale）；這會隨時間改變，不能只看資料有沒有換。 */
+  stale: boolean;
+  result: SiteContent;
+};
+let visitorContent: VisitorContent | null = null;
+
 async function forVisitors(content: SiteContent): Promise<SiteContent> {
   const today = taipeiTodayTime();
   const [feed, pdfs] = await Promise.all([getTourFeedState(), getDrivePdfState()]);
+  const stale = feed.snapshot !== null && isFeedStale(feed.snapshot);
+  const last = visitorContent;
+  if (last && last.content === content && last.feed === feed && last.pdfs === pdfs && last.today === today && last.stale === stale) return last.result;
+  const result = buildVisitorContent(content, feed, pdfs, today);
+  visitorContent = { content, feed, pdfs, today, stale, result };
+  return result;
+}
+
+function buildVisitorContent(content: SiteContent, feed: VisitorContent["feed"], pdfs: VisitorContent["pdfs"], today: number): SiteContent {
   const withPdfs = applyDrivePdfs(content, pdfs.state, pdfs.links);
   const shown = applyAutoPrices(applyTourFeed(withPdfs, feed.snapshot, feed.links, today), today);
   // 下架分類（lib/withdrawn-trips.ts）的行程在這裡拿掉，前台每一頁都讀不到。

@@ -6,7 +6,7 @@
 //
 // 分類沿用後台的「行程分類」欄位（trip.badge），不另外維護一份清單。只 import type 與純函式。
 import type { Trip } from "@/lib/site-content";
-import { bookableDepartures, departureAvailability, priceValue, upcomingDepartures } from "@/lib/trip-values";
+import { bookableDepartures, departureAvailability, priceValue, taipeiTodayTime, upcomingDepartures } from "@/lib/trip-values";
 import { matchesRegion, minRegionTrips, primaryRegion, regionDefinitions, regionTitle } from "@/lib/destination-regions";
 
 // 網址用英文代稱；清單裡沒有的分類直接用分類名稱當網址（中文網址一樣能用）。
@@ -80,7 +80,24 @@ export function destinationTitle(name: string) {
   return /旅遊|行程/.test(name) ? name : `${name}旅遊行程`;
 }
 
-export function tripDestinations(trips: Trip[], today?: number): TripDestination[] {
+/**
+ * 同一份行程、同一天只算一次：頁面、標題、頁尾和 404 備用頁都要同樣的結果，一頁原本會重算好幾遍。
+ * 前台行程沒變時每次拿到的是同一個陣列（site-content.ts 的 forVisitors），所以跨頁也能沿用；結果不可以就地修改。
+ */
+function oncePerDay<T>(compute: (trips: Trip[], today: number) => T) {
+  const results = new WeakMap<Trip[], { today: number; value: T }>();
+  return (trips: Trip[], today = taipeiTodayTime()) => {
+    const known = results.get(trips);
+    if (known?.today === today) return known.value;
+    const value = compute(trips, today);
+    results.set(trips, { today, value });
+    return value;
+  };
+}
+
+export const tripDestinations = oncePerDay(groupDestinations);
+
+function groupDestinations(trips: Trip[], today: number): TripDestination[] {
   const byCategory = new Map<string, Trip[]>();
   for (const trip of trips) {
     const category = trip.badge?.trim();
@@ -196,14 +213,18 @@ export function datedSentence({ trips, datedCount, lowestPrice }: { trips: Trip[
  * 讓不同目的地都看得到；日期最多的分類排前面。
  */
 export function suggestedTrips(trips: Trip[], limit = 6, today?: number) {
+  return mostBookableTrips(trips, today).slice(0, limit);
+}
+
+const mostBookableTrips = oncePerDay((trips, today) => {
   const best = new Map<string, { trip: Trip; open: number }>();
   for (const trip of trips) {
     const category = trip.badge?.trim();
     const open = upcomingDepartures(trip.departures, today).filter((item) => departureAvailability(item.note) !== "full").length;
     if (category && open > (best.get(category)?.open ?? 0)) best.set(category, { trip, open });
   }
-  return [...best.values()].sort((a, b) => b.open - a.open).slice(0, limit).map((item) => item.trip);
-}
+  return [...best.values()].sort((a, b) => b.open - a.open).map((item) => item.trip);
+});
 
 /**
  * 行程頁底下的「同地區其他行程」：先找同一個地區，不夠再補同分類的，

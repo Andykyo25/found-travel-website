@@ -49,15 +49,14 @@ export function upcomingDepartures<T extends { date: string }>(
   departures: T[],
   today = taipeiTodayTime(),
 ) {
+  // 每個日期只解析一次；放在 sort 裡解析，團期多的行程會重複解析上千次。
   return departures
-    .filter((item) => {
-      const parsed = parseDepartureDate(item.date);
-      return parsed !== null && parsed.time >= today;
+    .flatMap((item) => {
+      const time = parseDepartureDate(item.date)?.time;
+      return time !== undefined && time >= today ? [{ item, time }] : [];
     })
-    .sort(
-      (a, b) =>
-        parseDepartureDate(a.date)!.time - parseDepartureDate(b.date)!.time,
-    );
+    .sort((a, b) => a.time - b.time)
+    .map(({ item }) => item);
 }
 
 // 行程網址：有英文代稱就用代稱，沒有就用行程 ID（兩者都只含英數與連字號）。
